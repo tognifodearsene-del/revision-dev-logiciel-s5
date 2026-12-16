@@ -1,0 +1,1336 @@
+(() => {
+  "use strict";
+
+  const DATA = window.REVISION_DATA;
+  const STORAGE_KEY = "but3_devlog_revision_v1";
+
+  // =========================================================================
+  // Persistance & État global
+  // =========================================================================
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (_) {}
+    return {
+      theme: "light",
+      qcmStats: {},     // { [id]: { attempts, correct, lastWrong } }
+      openRatings: {},  // { [id]: "review" | "medium" | "mastered" }
+      umlDone: {},      // { [id]: true }
+      bestExam: null    // { score, git, gestion, uml, date }
+    };
+  }
+
+  let state = loadState();
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (_) {}
+  }
+
+  // =========================================================================
+  // Utilitaires HTML & Formatage sécurisé
+  // =========================================================================
+  function escHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatCodeBlock(code) {
+    const lines = escHtml(code).split("\n").map(line => {
+      if (line.startsWith("+") && !line.startsWith("+++")) return `<span class="diff-add">${line}</span>`;
+      if (line.startsWith("-") && !line.startsWith("---")) return `<span class="diff-del">${line}</span>`;
+      if (line.startsWith("@@") || line.startsWith("On branch")) return `<span class="diff-meta">${line}</span>`;
+      return line;
+    });
+    return `<div class="code-block">${lines.join("\n")}</div>`;
+  }
+
+  function formatInline(text) {
+    let s = escHtml(text);
+    // Code blocks ```lang\n...\n```
+    s = s.replace(/```[a-z]*\n([\s\S]*?)```/g, (_, inner) => `<div class="code-block">${inner.trim()}</div>`);
+    // Inline code `...`
+    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+    // Bold **...**
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    // Italic *...*
+    s = s.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+    // Line breaks
+    s = s.replace(/\n/g, "<br>");
+    return s;
+  }
+
+  function themeBadge(theme) {
+    if (theme === "git") return `<span class="badge badge-git">🌿 Git</span>`;
+    if (theme === "gestion") return `<span class="badge badge-gestion">📊 Gestion de projet</span>`;
+    if (theme === "uml") return `<span class="badge badge-uml">📐 UML</span>`;
+    return `<span class="badge badge-primary">${escHtml(theme)}</span>`;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // =========================================================================
+  // Thème Clair / Sombre & Navigation
+  // =========================================================================
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", state.theme === "dark" ? "dark" : "light");
+    const btn = document.getElementById("theme-toggle");
+    if (btn) btn.textContent = state.theme === "dark" ? "☀️" : "🌙";
+  }
+
+  let currentTab = "dashboard";
+  function switchTab(tabName, opts = {}) {
+    currentTab = tabName;
+    document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".nav-btn").forEach(el => el.classList.remove("active"));
+    const panel = document.getElementById(`tab-${tabName}`);
+    if (panel) panel.classList.add("active");
+    const navBtn = document.querySelector(`.nav-btn[data-tab="${tabName}"]`);
+    if (navBtn) navBtn.classList.add("active");
+
+    if (tabName === "dashboard") renderDashboard();
+    if (tabName === "sheets") renderSheets(opts.subtab || currentSheetTab);
+    if (tabName === "qcm") {
+      if (opts.theme) {
+        qcmFilterTheme = opts.theme;
+        syncQcmFilterUI();
+        startQcmSession();
+      } else if (!qcmSession) {
+        startQcmSession();
+      }
+    }
+    if (tabName === "open") renderOpenList();
+    if (tabName === "uml") renderUmlView(opts.subtab || currentUmlView);
+    if (tabName === "exam") renderExamStage();
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // =========================================================================
+  // Lightbox Zoom Images UML
+  // =========================================================================
+  function openLightbox(src, caption) {
+    const lb = document.getElementById("lightbox");
+    document.getElementById("lightbox-img").src = src;
+    document.getElementById("lightbox-caption").textContent = caption || "";
+    lb.classList.remove("hidden");
+  }
+  function closeLightbox() {
+    document.getElementById("lightbox").classList.add("hidden");
+  }
+
+  // =========================================================================
+  // 1. TABLEAU DE BORD
+  // =========================================================================
+  function renderDashboard() {
+    const totalQcm = DATA.qcm.length;
+    const totalOpen = DATA.openQuestions.length;
+    const totalUml = DATA.umlCases.length;
+
+    document.getElementById("pill-qcm").textContent = totalQcm;
+    document.getElementById("pill-open").textContent = totalOpen;
+    document.getElementById("pill-uml").textContent = totalUml;
+
+    const masteredQcm = DATA.qcm.filter(q => state.qcmStats[q.id] && !state.qcmStats[q.id].lastWrong).length;
+    const mistakes = DATA.qcm.filter(q => state.qcmStats[q.id] && state.qcmStats[q.id].lastWrong);
+    const masteredOpen = DATA.openQuestions.filter(q => state.openRatings[q.id] === "mastered").length;
+    const doneUml = DATA.umlCases.filter(c => state.umlDone[c.id]).length;
+
+    const bestText = state.bestExam ? `${state.bestExam.score.toFixed(1)} / 20` : "— / 20";
+    const bestSub = state.bestExam
+      ? `Git ${state.bestExam.git}/6 · Gestion ${state.bestExam.gestion}/6 · UML ${state.bestExam.uml}/8`
+      : "Non encore effectué";
+
+    document.getElementById("dashboard-stats").innerHTML = `
+      <div class="stat-card">
+        <span class="stat-label">QCM maîtrisés</span>
+        <span class="stat-value" style="color:var(--accent)">${masteredQcm} / ${totalQcm}</span>
+        <span class="stat-sub">${Math.round((masteredQcm / totalQcm) * 100)} % réussis sans erreur récente</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Questions ouvertes</span>
+        <span class="stat-value" style="color:var(--gestion-color)">${masteredOpen} / ${totalOpen}</span>
+        <span class="stat-sub">Auto-évaluées « Maîtrisé »</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Diagrammes UML</span>
+        <span class="stat-value" style="color:var(--uml-color)">${doneUml} / ${totalUml}</span>
+        <span class="stat-sub">Diagrammes analysés et compris</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Meilleur Partiel Blanc</span>
+        <span class="stat-value" style="color:var(--success)">${bestText}</span>
+        <span class="stat-sub">${bestSub}</span>
+      </div>
+    `;
+
+    // Progression par matière
+    const themes = [
+      { key: "git", label: "🌿 Git & GitHub (6 pts au partiel)", color: "var(--git-color)" },
+      { key: "gestion", label: "📊 Gestion de projet & Agile (6 pts)", color: "var(--gestion-color)" },
+      { key: "uml", label: "📐 Diagrammes & Symboles UML (8 pts)", color: "var(--uml-color)" }
+    ];
+
+    document.getElementById("theme-progress-bars").innerHTML = themes.map(t => {
+      const tQcm = DATA.qcm.filter(q => q.theme === t.key);
+      const tOpen = DATA.openQuestions.filter(q => q.theme === t.key);
+      const tUml = t.key === "uml" ? DATA.umlCases : [];
+      const total = tQcm.length + tOpen.length + tUml.length;
+      const done =
+        tQcm.filter(q => state.qcmStats[q.id] && !state.qcmStats[q.id].lastWrong).length +
+        tOpen.filter(q => state.openRatings[q.id] === "mastered").length +
+        tUml.filter(c => state.umlDone[c.id]).length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      return `
+        <div class="prog-item">
+          <div class="prog-item-head">
+            <span>${t.label}</span>
+            <span>${done} / ${total} (${pct} %)</span>
+          </div>
+          <div class="prog-bar">
+            <div class="prog-fill" style="width:${pct}%; background:${t.color};"></div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    // Résumé erreurs QCM
+    const mSum = document.getElementById("mistakes-summary");
+    if (mistakes.length > 0) {
+      mSum.textContent = `${mistakes.length} question(s) ratée(s) à retravailler en priorité`;
+    } else {
+      mSum.textContent = "Aucune erreur en attente — lance un QCM pour tester tes connaissances !";
+    }
+  }
+
+  // =========================================================================
+  // 2. FICHES DE RÉVISION & WIDGETS INTERACTIFS
+  // =========================================================================
+  let currentSheetTab = "git";
+
+  // État du simulateur Git 3-zones
+  let gitSim = { working: "Salle A", index: "Salle A", head: "Salle A", log: "État initial : tout est propre sur « Salle A »." };
+
+  function renderGitWidget() {
+    const stagedDiff = gitSim.head !== gitSim.index
+      ? `- ${gitSim.head}\n+ ${gitSim.index}`
+      : "(vide : l'index est identique au dernier commit)";
+    const workingDiff = gitSim.index !== gitSim.working
+      ? `- ${gitSim.index}\n+ ${gitSim.working}`
+      : "(vide : la copie de travail est identique à l'index)";
+
+    let statusLines = ["On branch main"];
+    if (gitSim.head !== gitSim.index) statusLines.push("Changes to be committed:\n        modified:   README.md");
+    if (gitSim.index !== gitSim.working) statusLines.push("Changes not staged for commit:\n        modified:   README.md");
+    if (gitSim.head === gitSim.index && gitSim.index === gitSim.working) statusLines.push("nothing to commit, working tree clean");
+
+    return `
+      <div class="card widget-card">
+        <div class="card-header">
+          <h3>🧪 Simulateur interactif : les 3 zones Git (l'exemple du cours !)</h3>
+          <button class="btn btn-secondary btn-sm" id="gitsim-reset">Réinitialiser</button>
+        </div>
+        <p style="font-size:0.9rem;color:var(--text-muted)">Clique sur les étapes dans l'ordre pour voir en direct ce que contiennent la copie de travail, l'index et le dernier commit (HEAD), ainsi que <code>git diff</code> vs <code>git diff --staged</code>.</p>
+        <div class="git-sim-zones">
+          <div class="git-zone">
+            <h4>1. Historique local (HEAD)</h4>
+            <div class="git-zone-val">${escHtml(gitSim.head)}</div>
+          </div>
+          <div class="git-zone">
+            <h4>2. Index (Staging / git add)</h4>
+            <div class="git-zone-val">${escHtml(gitSim.index)}</div>
+          </div>
+          <div class="git-zone">
+            <h4>3. Copie de travail (Disque)</h4>
+            <div class="git-zone-val">${escHtml(gitSim.working)}</div>
+          </div>
+        </div>
+        <div class="git-sim-btns">
+          <button class="btn btn-secondary btn-sm" data-gitsim="editB">1. Écrire « Salle B »</button>
+          <button class="btn btn-primary btn-sm" data-gitsim="add">2. git add README.md</button>
+          <button class="btn btn-secondary btn-sm" data-gitsim="editC">3. Écrire « Salle C »</button>
+          <button class="btn btn-success btn-sm" data-gitsim="commit">4. git commit</button>
+          <button class="btn btn-outline btn-sm" data-gitsim="unstage">git restore --staged</button>
+          <button class="btn btn-danger btn-sm" data-gitsim="hard">git reset --hard HEAD</button>
+        </div>
+        <p style="margin-top:0.7rem;font-size:0.86rem"><strong>Dernière action :</strong> ${escHtml(gitSim.log)}</p>
+        <div class="two-col" style="margin-top:0.65rem">
+          <div>
+            <strong style="font-size:0.82rem">$ git status</strong>
+            ${formatCodeBlock(statusLines.join("\n"))}
+          </div>
+          <div>
+            <strong style="font-size:0.82rem">$ git diff --staged (HEAD → Index) vs $ git diff (Index → Disque)</strong>
+            ${formatCodeBlock("# git diff --staged\n" + stagedDiff + "\n\n# git diff\n" + workingDiff)}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRoiWidget() {
+    return `
+      <div class="card widget-card">
+        <h3>🧮 Calculateur de ROI (Return On Investment)</h3>
+        <p style="font-size:0.88rem;color:var(--text-muted);margin-bottom:0.8rem">Formule officielle : <code>ROI = (Gains − Coût) / Coût × 100</code>. Teste avec les chiffres du cours (1 000 € / 1 300 € → 30 %) ou tes propres valeurs.</p>
+        <div class="roi-grid">
+          <div>
+            <label for="roi-cost" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:0.25rem">Coût du projet (€)</label>
+            <input type="number" id="roi-cost" class="text-input" value="1000" min="1" style="width:100%" />
+          </div>
+          <div>
+            <label for="roi-gain" style="display:block;font-size:0.82rem;font-weight:700;margin-bottom:0.25rem">Gains / Économies (€)</label>
+            <input type="number" id="roi-gain" class="text-input" value="1300" style="width:100%" />
+          </div>
+          <div class="roi-result" id="roi-output">ROI = +30.0 % (gain net : +300 €)</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSheets(sheetKey) {
+    currentSheetTab = sheetKey;
+    document.querySelectorAll("#sheets-subtabs .pill-tab").forEach(b => {
+      b.classList.toggle("active", b.dataset.sheet === sheetKey);
+    });
+
+    const widgetEl = document.getElementById("sheets-interactive-widget");
+    const contentEl = document.getElementById("sheets-content");
+
+    if (sheetKey === "uml-sym") {
+      widgetEl.innerHTML = `
+        <div class="callout tip" style="margin-bottom:1.1rem">
+          <strong>Astuce examen :</strong> Retiens les 2 phrases en pied de page de l'aide-mémoire officiel :<br>
+          • <code>Lire une transition : événement [condition] / action</code> (ex. <code>retour [réservation en attente] / notifier le lecteur</code>).<br>
+          • <code>Classe = règle générale. Objet = exemple concret. Séquence = échanges entre participants (et non étapes de processus).</code>
+        </div>
+      `;
+      contentEl.className = "";
+      contentEl.innerHTML = renderUmlSymbolsHtml();
+      return;
+    }
+
+    contentEl.className = "sheets-grid";
+    widgetEl.innerHTML = sheetKey === "git" ? renderGitWidget() : renderRoiWidget();
+    bindSheetWidgetEvents(sheetKey);
+
+    const cards = DATA.sheets[sheetKey] || [];
+    contentEl.innerHTML = cards.map(card => {
+      const inner = card.blocks.map(b => {
+        if (b.type === "p") return `<p>${formatInline(b.text)}</p>`;
+        if (b.type === "code") return formatCodeBlock(b.text);
+        if (b.type === "callout") return `<div class="callout ${b.kind || ""}">${formatInline(b.text)}</div>`;
+        if (b.type === "list") return `<ul>${b.items.map(it => `<li>${formatInline(it)}</li>`).join("")}</ul>`;
+        if (b.type === "table") {
+          return `<table class="mini-table">
+            <thead><tr>${b.headers.map(h => `<th>${escHtml(h)}</th>`).join("")}</tr></thead>
+            <tbody>${b.rows.map(r => `<tr>${r.map(c => `<td>${formatInline(c)}</td>`).join("")}</tr>`).join("")}</tbody>
+          </table>`;
+        }
+        return "";
+      }).join("");
+      return `<article class="card sheet-card"><h3><span>${card.icon}</span> ${escHtml(card.title)}</h3>${inner}</article>`;
+    }).join("");
+  }
+
+  function bindSheetWidgetEvents(sheetKey) {
+    if (sheetKey === "git") {
+      const resetBtn = document.getElementById("gitsim-reset");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          gitSim = { working: "Salle A", index: "Salle A", head: "Salle A", log: "Réinitialisé sur « Salle A »." };
+          renderSheets("git");
+        });
+      }
+      document.querySelectorAll("[data-gitsim]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const act = btn.dataset.gitsim;
+          if (act === "editB") {
+            gitSim.working = "Salle B";
+            gitSim.log = "Fichier modifié en « Salle B » dans la copie de travail (non encore indexé).";
+          } else if (act === "add") {
+            gitSim.index = gitSim.working;
+            gitSim.log = `git add README.md : « ${gitSim.index} » copié dans l'index (prêt pour commit).`;
+          } else if (act === "editC") {
+            gitSim.working = "Salle C";
+            gitSim.log = "Fichier modifié en « Salle C » sur le disque SANS refaire git add ! Observe les deux diffs.";
+          } else if (act === "commit") {
+            gitSim.head = gitSim.index;
+            gitSim.log = `git commit : « ${gitSim.head} » enregistré dans l'historique local (la copie de travail garde « ${gitSim.working} »).`;
+          } else if (act === "unstage") {
+            gitSim.index = gitSim.head;
+            gitSim.log = "git restore --staged : l'index revient à HEAD sans perdre la copie de travail.";
+          } else if (act === "hard") {
+            gitSim.index = gitSim.head;
+            gitSim.working = gitSim.head;
+            gitSim.log = "git reset --hard HEAD : index ET copie de travail écrasés par HEAD ! Modifications locales perdues.";
+          }
+          renderSheets("git");
+        });
+      });
+    } else if (sheetKey === "gestion") {
+      const costIn = document.getElementById("roi-cost");
+      const gainIn = document.getElementById("roi-gain");
+      const out = document.getElementById("roi-output");
+      const updateRoi = () => {
+        const c = parseFloat(costIn.value);
+        const g = parseFloat(gainIn.value);
+        if (!c || c <= 0) {
+          out.textContent = "Entrez un coût strictement positif.";
+          return;
+        }
+        const net = g - c;
+        const pct = (net / c) * 100;
+        const sign = pct >= 0 ? "+" : "";
+        out.style.color = pct >= 0 ? "var(--success)" : "var(--danger)";
+        out.textContent = `ROI = ${sign}${pct.toFixed(1)} % (gain net : ${net >= 0 ? "+" : ""}${net} €)`;
+      };
+      if (costIn && gainIn) {
+        costIn.addEventListener("input", updateRoi);
+        gainIn.addEventListener("input", updateRoi);
+        updateRoi();
+      }
+    }
+  }
+
+  // =========================================================================
+  // 3. MOTEUR QCM INTERACTIF
+  // =========================================================================
+  let qcmFilterTheme = "all";
+  let qcmSession = null;
+
+  function syncQcmFilterUI() {
+    document.querySelectorAll("#qcm-theme-filter .pill-tab").forEach(b => {
+      b.classList.toggle("active", b.dataset.theme === qcmFilterTheme);
+    });
+  }
+
+  function startQcmSession() {
+    let pool = [];
+    if (qcmFilterTheme === "all") {
+      pool = DATA.qcm.slice();
+    } else if (qcmFilterTheme === "mistakes") {
+      pool = DATA.qcm.filter(q => state.qcmStats[q.id] && state.qcmStats[q.id].lastWrong);
+    } else {
+      pool = DATA.qcm.filter(q => q.theme === qcmFilterTheme);
+    }
+
+    const doShuffle = document.getElementById("qcm-shuffle")?.checked ?? true;
+    if (doShuffle) pool = shuffle(pool);
+
+    const countVal = document.getElementById("qcm-count")?.value || "20";
+    if (countVal !== "all") {
+      pool = pool.slice(0, parseInt(countVal, 10));
+    }
+
+    qcmSession = {
+      questions: pool,
+      index: 0,
+      selected: [],
+      answered: false,
+      score: 0,
+      history: [] // { q, isCorrect }
+    };
+    renderQcmStage();
+  }
+
+  function renderQcmStage() {
+    const stage = document.getElementById("qcm-stage");
+    if (!qcmSession || qcmSession.questions.length === 0) {
+      stage.innerHTML = `
+        <div class="card summary-box">
+          <h2>Aucune question dans ce filtre !</h2>
+          <p style="color:var(--text-muted)">${qcmFilterTheme === "mistakes" ? "Bravo, tu n'as aucune erreur QCM enregistrée à revoir !" : "Choisis un autre thème pour démarrer une série."}</p>
+          <button class="btn btn-primary" id="qcm-fallback-all" style="margin-top:0.8rem">Lancer une série sur tout le programme</button>
+        </div>
+      `;
+      document.getElementById("qcm-fallback-all")?.addEventListener("click", () => {
+        qcmFilterTheme = "all";
+        syncQcmFilterUI();
+        startQcmSession();
+      });
+      return;
+    }
+
+    // Fin de série -> écran bilan
+    if (qcmSession.index >= qcmSession.questions.length) {
+      const total = qcmSession.questions.length;
+      const pct = Math.round((qcmSession.score / total) * 100);
+      const wrongList = qcmSession.history.filter(h => !h.isCorrect);
+      stage.innerHTML = `
+        <div class="card qcm-card summary-box">
+          <span class="badge ${pct >= 80 ? "badge-success" : pct >= 50 ? "badge-warn" : "badge-danger"}">Série terminée</span>
+          <div class="summary-score">${qcmSession.score} / ${total}</div>
+          <p style="font-size:1.05rem;font-weight:600">${pct} % de bonnes réponses ${pct >= 85 ? "— Niveau solide pour le partiel !" : pct >= 60 ? "— Bon cap, consolide les erreurs ci-dessous." : "— Relis les fiches et retente cette série !"}</p>
+          <div style="display:flex;justify-content:center;gap:0.65rem;flex-wrap:wrap;margin:1.2rem 0">
+            <button class="btn btn-primary" id="qcm-restart-btn">🔄 Recommencer une série</button>
+            ${wrongList.length > 0 ? `<button class="btn btn-outline" id="qcm-retry-wrong">🎯 Retravailler mes ${wrongList.length} erreur(s)</button>` : ""}
+          </div>
+          ${wrongList.length > 0 ? `
+            <div style="text-align:left;margin-top:1.4rem;border-top:1px solid var(--border);padding-top:1rem">
+              <h3>Récapitulatif de tes erreurs</h3>
+              ${wrongList.map(h => `
+                <div class="callout danger" style="margin-bottom:0.75rem">
+                  <strong>${formatInline(h.q.question)}</strong><br>
+                  <span style="color:var(--success);font-weight:700">Bonne(s) réponse(s) : ${h.q.answer.map(i => escHtml(h.q.choices[i])).join(" ; ")}</span><br>
+                  <small>${formatInline(h.q.explanation)}</small>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+      document.getElementById("qcm-restart-btn")?.addEventListener("click", startQcmSession);
+      document.getElementById("qcm-retry-wrong")?.addEventListener("click", () => {
+        qcmFilterTheme = "mistakes";
+        syncQcmFilterUI();
+        startQcmSession();
+      });
+      return;
+    }
+
+    const q = qcmSession.questions[qcmSession.index];
+    const total = qcmSession.questions.length;
+    const pct = Math.round(((qcmSession.index + (qcmSession.answered ? 1 : 0)) / total) * 100);
+    const letters = ["A", "B", "C", "D"];
+
+    const isMulti = Boolean(q.multi);
+    const isCorrect = qcmSession.answered && arraysEqualSorted(qcmSession.selected, q.answer);
+
+    stage.innerHTML = `
+      <div class="card qcm-card">
+        <div class="qcm-meta">
+          <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+            ${themeBadge(q.theme)}
+            <span class="badge badge-primary">${escHtml(q.source)}</span>
+            ${isMulti ? `<span class="badge badge-warn">Plusieurs réponses attendues</span>` : ""}
+          </div>
+          <span style="font-size:0.86rem;font-weight:700;color:var(--text-muted)">
+            Question ${qcmSession.index + 1} / ${total} · Score : ${qcmSession.score}
+          </span>
+        </div>
+
+        <div class="qcm-progress-bar"><div class="qcm-progress-fill" style="width:${pct}%"></div></div>
+
+        ${q.context ? `<p style="font-size:0.84rem;font-weight:700;color:var(--text-light);margin-bottom:0.3rem">${escHtml(q.context)}</p>` : ""}
+        ${q.code ? formatCodeBlock(q.code) : ""}
+
+        <div class="qcm-question">${formatInline(q.question)}</div>
+
+        <div class="qcm-choices">
+          ${q.choices.map((ch, idx) => {
+            let cls = "choice-btn";
+            const isSel = qcmSession.selected.includes(idx);
+            const isRightAns = q.answer.includes(idx);
+            if (!qcmSession.answered && isSel) cls += " selected";
+            if (qcmSession.answered) {
+              if (isRightAns) cls += " correct";
+              else if (isSel && !isRightAns) cls += " wrong";
+            }
+            return `
+              <button class="${cls}" data-choice="${idx}" ${qcmSession.answered ? "disabled" : ""}>
+                <span class="choice-key">${letters[idx] || idx + 1}</span>
+                <span>${formatInline(ch)}</span>
+              </button>
+            `;
+          }).join("")}
+        </div>
+
+        ${qcmSession.answered ? `
+          <div class="qcm-feedback ${isCorrect ? "ok" : "ko"}">
+            <strong class="fb-title">${isCorrect ? "✅ Bonne réponse !" : "❌ Pas tout à fait — voici l'explication :"}</strong>
+            <div>${formatInline(q.explanation)}</div>
+          </div>
+        ` : ""}
+
+        <div class="qcm-actions">
+          <span style="font-size:0.8rem;color:var(--text-light)">${isMulti && !qcmSession.answered ? "Sélectionne toutes les bonnes réponses puis clique sur Valider." : "Raccourcis : touches 1 à " + q.choices.length + ", Entrée pour continuer"}</span>
+          <div>
+            ${!qcmSession.answered && isMulti ? `<button class="btn btn-primary" id="qcm-validate-multi" ${qcmSession.selected.length === 0 ? "disabled" : ""}>Valider ma réponse</button>` : ""}
+            ${qcmSession.answered ? `<button class="btn btn-primary" id="qcm-next-btn">${qcmSession.index + 1 < total ? "Question suivante →" : "Voir le bilan →"}</button>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Bind choix
+    stage.querySelectorAll(".choice-btn").forEach(btn => {
+      btn.addEventListener("click", () => handleQcmChoice(parseInt(btn.dataset.choice, 10)));
+    });
+    document.getElementById("qcm-validate-multi")?.addEventListener("click", submitQcmAnswer);
+    document.getElementById("qcm-next-btn")?.addEventListener("click", nextQcmQuestion);
+  }
+
+  function arraysEqualSorted(a, b) {
+    if (a.length !== b.length) return false;
+    const sa = a.slice().sort((x, y) => x - y);
+    const sb = b.slice().sort((x, y) => x - y);
+    return sa.every((v, i) => v === sb[i]);
+  }
+
+  function handleQcmChoice(idx) {
+    if (!qcmSession || qcmSession.answered) return;
+    const q = qcmSession.questions[qcmSession.index];
+    if (q.multi) {
+      if (qcmSession.selected.includes(idx)) {
+        qcmSession.selected = qcmSession.selected.filter(i => i !== idx);
+      } else {
+        qcmSession.selected.push(idx);
+      }
+      renderQcmStage();
+    } else {
+      qcmSession.selected = [idx];
+      submitQcmAnswer();
+    }
+  }
+
+  function submitQcmAnswer() {
+    if (!qcmSession || qcmSession.answered || qcmSession.selected.length === 0) return;
+    const q = qcmSession.questions[qcmSession.index];
+    const ok = arraysEqualSorted(qcmSession.selected, q.answer);
+    qcmSession.answered = true;
+    if (ok) qcmSession.score++;
+    qcmSession.history.push({ q, isCorrect: ok });
+
+    const prev = state.qcmStats[q.id] || { attempts: 0, correct: 0, lastWrong: false };
+    state.qcmStats[q.id] = {
+      attempts: prev.attempts + 1,
+      correct: prev.correct + (ok ? 1 : 0),
+      lastWrong: !ok
+    };
+    saveState();
+    renderQcmStage();
+  }
+
+  function nextQcmQuestion() {
+    if (!qcmSession) return;
+    qcmSession.index++;
+    qcmSession.selected = [];
+    qcmSession.answered = false;
+    renderQcmStage();
+  }
+
+  // Raccourcis clavier QCM
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeLightbox();
+    if (currentTab !== "qcm" || !qcmSession) return;
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
+    const q = qcmSession.questions[qcmSession.index];
+    if (!q) return;
+    if (!qcmSession.answered && ["1", "2", "3", "4"].includes(e.key)) {
+      const idx = parseInt(e.key, 10) - 1;
+      if (idx < q.choices.length) handleQcmChoice(idx);
+    } else if (e.key === "Enter") {
+      if (qcmSession.answered) nextQcmQuestion();
+      else if (q.multi && qcmSession.selected.length > 0) submitQcmAnswer();
+    }
+  });
+
+  // =========================================================================
+  // 4. QUESTIONS OUVERTES & AUTO-ÉVALUATION
+  // =========================================================================
+  let openThemeFilter = "all";
+  let openSearchTerm = "";
+  const openDrafts = {};
+  const openRevealed = {};
+  const openKeyChecks = {};
+
+  function renderOpenList() {
+    const listEl = document.getElementById("open-list");
+    const term = openSearchTerm.trim().toLowerCase();
+
+    const items = DATA.openQuestions.filter(item => {
+      if (openThemeFilter === "todo") {
+        if (state.openRatings[item.id] === "mastered") return false;
+      } else if (openThemeFilter !== "all" && item.theme !== openThemeFilter) {
+        return false;
+      }
+      if (term) {
+        const hay = `${item.question} ${item.answer} ${item.source} ${(item.keyPoints || []).join(" ")}`.toLowerCase();
+        if (!hay.includes(term)) return false;
+      }
+      return true;
+    });
+
+    if (items.length === 0) {
+      listEl.innerHTML = `<div class="card summary-box"><p>Aucune question ouverte ne correspond à ce filtre.</p></div>`;
+      return;
+    }
+
+    listEl.innerHTML = items.map(item => {
+      const rating = state.openRatings[item.id] || "";
+      const revealed = Boolean(openRevealed[item.id]);
+      const draft = openDrafts[item.id] || "";
+      const ratingBadge = rating === "mastered"
+        ? `<span class="badge badge-success">✓ Maîtrisé</span>`
+        : rating === "medium"
+        ? `<span class="badge badge-warn">~ Moyen</span>`
+        : rating === "review"
+        ? `<span class="badge badge-danger">! À revoir</span>`
+        : "";
+
+      return `
+        <article class="card open-card ${rating}" data-open-id="${item.id}">
+          <div class="open-card-head">
+            <div style="display:flex;gap:0.45rem;flex-wrap:wrap;align-items:center">
+              ${themeBadge(item.theme)}
+              <span class="badge badge-primary">${escHtml(item.source)}</span>
+            </div>
+            ${ratingBadge}
+          </div>
+          <div class="open-q">${formatInline(item.question)}</div>
+          <textarea class="open-draft" data-draft="${item.id}" placeholder="Rédige ton brouillon ici (ou réponds mentalement) avant d'afficher le corrigé…">${escHtml(draft)}</textarea>
+          <div>
+            <button class="btn ${revealed ? "btn-secondary" : "btn-primary"} btn-sm" data-toggle-ans="${item.id}">
+              ${revealed ? "Masquer le corrigé" : "👁️ Voir le corrigé & points clés"}
+            </button>
+          </div>
+          ${revealed ? `
+            <div class="open-answer-box">
+              <div><strong>Réponse modèle :</strong><br>${formatInline(item.answer)}</div>
+              <div class="key-points">
+                <h4>Points clés attendus par le correcteur (coche ce que tu avais) :</h4>
+                ${(item.keyPoints || []).map((kp, kIdx) => {
+                  const kKey = `${item.id}-${kIdx}`;
+                  return `<label><input type="checkbox" data-open-kp="${kKey}" ${openKeyChecks[kKey] ? "checked" : ""} /> <span>${formatInline(kp)}</span></label>`;
+                }).join("")}
+              </div>
+              <div class="self-rate">
+                <span style="font-size:0.82rem;font-weight:700;color:var(--text-muted)">Mon niveau :</span>
+                <button class="rate-btn ${rating === "review" ? "active-review" : ""}" data-rate="${item.id}" data-val="review">À revoir</button>
+                <button class="rate-btn ${rating === "medium" ? "active-medium" : ""}" data-rate="${item.id}" data-val="medium">Moyen</button>
+                <button class="rate-btn ${rating === "mastered" ? "active-mastered" : ""}" data-rate="${item.id}" data-val="mastered">Maîtrisé ✓</button>
+              </div>
+            </div>
+          ` : ""}
+        </article>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll("[data-draft]").forEach(ta => {
+      ta.addEventListener("input", () => { openDrafts[ta.dataset.draft] = ta.value; });
+    });
+    listEl.querySelectorAll("[data-toggle-ans]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        openRevealed[btn.dataset.toggleAns] = !openRevealed[btn.dataset.toggleAns];
+        renderOpenList();
+      });
+    });
+    listEl.querySelectorAll("[data-open-kp]").forEach(cb => {
+      cb.addEventListener("change", () => { openKeyChecks[cb.dataset.openKp] = cb.checked; });
+    });
+    listEl.querySelectorAll("[data-rate]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.openRatings[btn.dataset.rate] = btn.dataset.val;
+        saveState();
+        renderOpenList();
+      });
+    });
+  }
+
+  // =========================================================================
+  // 5. ATELIER DIAGRAMMES UML
+  // =========================================================================
+  let currentUmlView = "method";
+  const umlRevealState = {};     // { [caseId + "-" + qIdx]: true }
+  const umlCorrectedShown = {};  // { [caseId]: true }
+  const umlDrafts = {};          // { [caseId + "-" + qIdx]: string }
+
+  function renderUmlSymbolsHtml() {
+    return DATA.umlSymbols.map(cat => `
+      <div class="sym-category">
+        <div class="sym-category-head">
+          <h2>${escHtml(cat.category)}</h2>
+          <p>${escHtml(cat.subtitle)}</p>
+        </div>
+        <div class="sym-grid">
+          ${cat.items.map(it => `
+            <div class="sym-card">
+              ${it.svg}
+              <strong>${escHtml(it.name)}</strong>
+              <p>${formatInline(it.desc)}</p>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function renderUmlCaseCard(c) {
+    const isDone = Boolean(state.umlDone[c.id]);
+    const showCorr = Boolean(umlCorrectedShown[c.id]);
+
+    return `
+      <article class="card uml-case-card" id="card-${c.id}">
+        <div class="card-header" style="flex-wrap:wrap">
+          <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+            <span class="badge badge-uml">${escHtml(c.type)}</span>
+            <span class="badge badge-primary">${escHtml(c.badge)}</span>
+            ${isDone ? `<span class="badge badge-success">✓ Compris</span>` : ""}
+          </div>
+          <button class="btn btn-sm ${isDone ? "btn-success" : "btn-outline"}" data-uml-done="${c.id}">
+            ${isDone ? "✓ Diagramme maîtrisé" : "Marquer comme compris"}
+          </button>
+        </div>
+
+        <h2 style="font-size:1.3rem;margin-bottom:0.5rem">${escHtml(c.title)}</h2>
+        <p style="color:var(--text-muted);font-size:0.93rem">${formatInline(c.context)}</p>
+        <div class="callout warn"><strong>Réflexe d'examen :</strong> ${formatInline(c.examTip)}</div>
+
+        <div class="uml-media-box">
+          ${c.image
+            ? `<img src="${c.image}" alt="${escHtml(c.title)}" data-zoom-src="${c.image}" data-zoom-cap="${escHtml(c.title)} — ${escHtml(c.type)}" />
+               <div class="zoom-hint">🔍 Clique sur le diagramme pour l'agrandir en plein écran</div>`
+            : c.customSvg
+          }
+        </div>
+
+        ${c.correctedSvg ? `
+          <div style="margin-bottom:0.9rem">
+            <button class="btn btn-sm ${showCorr ? "btn-secondary" : "btn-outline"}" data-toggle-corr="${c.id}">
+              ${showCorr ? "Masquer la version corrigée (SVG)" : "✨ Comparer avec le diagramme corrigé (SVG)"}
+            </button>
+            ${showCorr ? `
+              <div class="corrected-box">
+                <p style="font-size:0.88rem;font-weight:700;color:var(--success);margin-bottom:0.6rem">✅ ${escHtml(c.correctedCaption)}</p>
+                ${c.correctedSvg}
+              </div>
+            ` : ""}
+          </div>
+        ` : ""}
+
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:0.8rem 0 0.4rem">
+          <h3 style="margin:0;font-size:1.02rem">Questions guidées d'explication</h3>
+          <button class="btn-text" style="color:var(--accent)" data-reveal-all="${c.id}">Tout afficher / masquer</button>
+        </div>
+
+        <div>
+          ${c.questions.map((item, idx) => {
+            const key = `${c.id}-${idx}`;
+            const open = Boolean(umlRevealState[key]);
+            const draftVal = umlDrafts[key] || "";
+            return `
+              <div class="uml-q-item">
+                <div class="uml-q-title">${formatInline(item.q)}</div>
+                <textarea class="open-draft" style="min-height:58px" data-uml-draft="${key}" placeholder="Formule ta réponse comme au partiel avant de vérifier…">${escHtml(draftVal)}</textarea>
+                <button class="btn btn-sm ${open ? "btn-secondary" : "btn-primary"}" data-uml-q="${key}">
+                  ${open ? "Masquer le corrigé" : "Voir la correction détaillée"}
+                </button>
+                ${open ? `<div class="open-answer-box">${formatInline(item.a)}</div>` : ""}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      </article>
+    `;
+  }
+
+  function renderUmlView(view) {
+    currentUmlView = view;
+    document.querySelectorAll("#uml-subtabs .pill-tab").forEach(b => {
+      b.classList.toggle("active", b.dataset.umlView === view);
+    });
+
+    const stage = document.getElementById("uml-stage");
+
+    if (view === "method") {
+      const m = DATA.umlMethod;
+      stage.innerHTML = `
+        <div class="callout tip" style="margin-bottom:1rem">${formatInline(m.intro)}</div>
+        <div class="method-steps">
+          ${m.steps.map(s => `
+            <div class="step-card">
+              <div class="step-num">${s.num}</div>
+              <h3 style="font-size:1rem">${escHtml(s.title)}</h3>
+              <p style="font-size:0.88rem;color:var(--text-muted)">${formatInline(s.detail)}</p>
+              <div class="step-phrase">${escHtml(s.phrase)}</div>
+            </div>
+          `).join("")}
+        </div>
+        <h2 style="font-size:1.25rem;margin:1.2rem 0 0.8rem">Réflexes &amp; pièges par type de diagramme</h2>
+        <div class="uml-type-grid">
+          ${m.cheatsheetTypes.map(t => `
+            <div class="card">
+              <span class="badge badge-uml" style="margin-bottom:0.45rem">${escHtml(t.name)}</span>
+              <p style="font-weight:700;font-size:0.94rem">${escHtml(t.question)}</p>
+              <p style="font-size:0.85rem;color:var(--text-muted)"><strong>Sens de lecture :</strong> ${escHtml(t.readDirection)}</p>
+              <ul style="margin:0.5rem 0 0;padding-left:1.15rem;font-size:0.86rem">
+                ${t.traps.map(tr => `<li style="margin-bottom:0.35rem">${formatInline(tr)}</li>`).join("")}
+              </ul>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      return;
+    }
+
+    if (view === "symbols") {
+      stage.innerHTML = renderUmlSymbolsHtml();
+      return;
+    }
+
+    const cases = DATA.umlCases.filter(c => c.series === view);
+    stage.innerHTML = cases.map(renderUmlCaseCard).join("");
+
+    // Bind events sur les cartes UML
+    stage.querySelectorAll("[data-uml-draft]").forEach(ta => {
+      ta.addEventListener("input", () => { umlDrafts[ta.dataset.umlDraft] = ta.value; });
+    });
+    stage.querySelectorAll("[data-zoom-src]").forEach(img => {
+      img.addEventListener("click", () => openLightbox(img.dataset.zoomSrc, img.dataset.zoomCap));
+    });
+    stage.querySelectorAll("[data-uml-done]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.umlDone;
+        state.umlDone[id] = !state.umlDone[id];
+        saveState();
+        renderUmlView(currentUmlView);
+      });
+    });
+    stage.querySelectorAll("[data-toggle-corr]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.toggleCorr;
+        umlCorrectedShown[id] = !umlCorrectedShown[id];
+        renderUmlView(currentUmlView);
+      });
+    });
+    stage.querySelectorAll("[data-uml-q]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.umlQ;
+        umlRevealState[key] = !umlRevealState[key];
+        renderUmlView(currentUmlView);
+      });
+    });
+    stage.querySelectorAll("[data-reveal-all]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const cid = btn.dataset.revealAll;
+        const c = DATA.umlCases.find(x => x.id === cid);
+        if (!c) return;
+        const allOpen = c.questions.every((_, i) => umlRevealState[`${cid}-${i}`]);
+        c.questions.forEach((_, i) => { umlRevealState[`${cid}-${i}`] = !allOpen; });
+        renderUmlView(currentUmlView);
+      });
+    });
+  }
+
+  // =========================================================================
+  // 6. SIMULATEUR DE PARTIEL BLANC (SallesCampus — 2h / 20)
+  // =========================================================================
+  let examSession = null; // { phase: "intro"|"running"|"graded", timed, remainingSec, paused, timerId, qcmAnswers:{}, textAnswers:{}, rubricChecks:{} }
+
+  function formatTimer(sec) {
+    const s = Math.max(0, sec);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
+  function stopExamTimer() {
+    if (examSession && examSession.timerId) {
+      clearInterval(examSession.timerId);
+      examSession.timerId = null;
+    }
+  }
+
+  function startExam(timed) {
+    stopExamTimer();
+    examSession = {
+      phase: "running",
+      timed,
+      remainingSec: DATA.mockExam.durationMinutes * 60,
+      paused: false,
+      timerId: null,
+      qcmAnswers: {},
+      textAnswers: {},
+      rubricChecks: {}
+    };
+    if (timed) {
+      examSession.timerId = setInterval(() => {
+        if (!examSession || examSession.phase !== "running" || examSession.paused) return;
+        examSession.remainingSec--;
+        const disp = document.getElementById("exam-timer-val");
+        if (disp) disp.textContent = formatTimer(examSession.remainingSec);
+        if (examSession.remainingSec <= 0) {
+          gradeExam();
+        }
+      }, 1000);
+    }
+    renderExamStage();
+  }
+
+  function computeExamScores() {
+    const ex = DATA.mockExam;
+    const qcmMap = Object.fromEntries(DATA.qcm.map(q => [q.id, q]));
+
+    let gitQcm = 0;
+    let gestionQcm = 0;
+    ex.qcmIds.forEach((qid, idx) => {
+      const q = qcmMap[qid];
+      const chosen = examSession.qcmAnswers[qid];
+      if (q && chosen !== undefined && q.answer.includes(chosen)) {
+        if (idx < 8) gitQcm += 0.5;
+        else gestionQcm += 0.5;
+      }
+    });
+
+    let gitOpen = 0;
+    ex.gitReadings.forEach(r => {
+      r.rubric.forEach((rub, rIdx) => {
+        if (examSession.rubricChecks[`${r.id}-${rIdx}`]) gitOpen += rub.pts;
+      });
+    });
+
+    let umlPts = 0;
+    ex.umlSections.forEach(sec => {
+      sec.items.forEach(it => {
+        it.rubric.forEach((rub, rIdx) => {
+          if (examSession.rubricChecks[`${it.id}-${rIdx}`]) umlPts += rub.pts;
+        });
+      });
+    });
+
+    const git = gitQcm + gitOpen;
+    const gestion = gestionQcm;
+    const uml = umlPts;
+    return { total: git + gestion + uml, git, gestion, uml, qcmTotal: gitQcm + gestionQcm };
+  }
+
+  function gradeExam() {
+    stopExamTimer();
+    examSession.phase = "graded";
+    saveExamBestScore();
+    renderExamStage();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function saveExamBestScore() {
+    const sc = computeExamScores();
+    if (!state.bestExam || sc.total >= state.bestExam.score) {
+      state.bestExam = {
+        score: sc.total,
+        git: sc.git,
+        gestion: sc.gestion,
+        uml: sc.uml,
+        date: new Date().toLocaleDateString("fr-FR")
+      };
+      saveState();
+    }
+  }
+
+  function renderExamStage() {
+    const stage = document.getElementById("exam-stage");
+    const ex = DATA.mockExam;
+
+    if (!examSession) {
+      stage.innerHTML = `
+        <div class="card" style="max-width:860px;margin:0 auto">
+          <span class="badge badge-primary" style="margin-bottom:0.6rem">Sujet officiel d'entraînement · 2 heures · sur 20</span>
+          <h1 style="font-size:1.7rem">${escHtml(ex.title)}</h1>
+          <p style="color:var(--text-muted)">${escHtml(ex.timeAdvice)}</p>
+          <div class="callout" style="margin:1rem 0">
+            <strong>Énoncé — Le service SallesCampus :</strong><br>
+            ${escHtml(ex.scenario)}
+          </div>
+          <ul style="font-size:0.93rem;color:var(--text-muted);margin-bottom:1.25rem">
+            <li><strong>20 QCM (10 pts)</strong> : corrigés automatiquement (0,5 pt / bonne réponse, sans point négatif).</li>
+            <li><strong>Lectures courtes Git L1 &amp; L2 (2 pts)</strong> + <strong>Audit des 3 diagrammes UML C1, C2, C3 (8 pts)</strong> : tu rédiges tes réponses puis tu t'auto-notes avec les <strong>cases exactes du corrigé enseignant</strong> (0,5 pt par idée présente).</li>
+          </ul>
+          <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
+            <button class="btn btn-primary" id="btn-start-exam-timed">⏱️ Démarrer en conditions réelles (2h00)</button>
+            <button class="btn btn-secondary" id="btn-start-exam-free">📝 Démarrer sans chronomètre</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("btn-start-exam-timed")?.addEventListener("click", () => startExam(true));
+      document.getElementById("btn-start-exam-free")?.addEventListener("click", () => startExam(false));
+      return;
+    }
+
+    const qcmMap = Object.fromEntries(DATA.qcm.map(q => [q.id, q]));
+    const isGraded = examSession.phase === "graded";
+    const answeredCount = Object.keys(examSession.qcmAnswers).length;
+    const scores = isGraded ? computeExamScores() : null;
+
+    const renderQcmRange = (startIdx, endIdx) => {
+      let html = "";
+      let lastCode = null;
+      for (let i = startIdx; i < endIdx; i++) {
+        const qid = ex.qcmIds[i];
+        const q = qcmMap[qid];
+        const chosen = examSession.qcmAnswers[qid];
+        const letters = ["A", "B", "C", "D"];
+
+        if (q.code && q.code !== lastCode) {
+          html += `<p style="font-weight:700;font-size:0.88rem;color:var(--accent);margin-top:0.8rem">${escHtml(q.context || "")}</p>${formatCodeBlock(q.code)}`;
+          lastCode = q.code;
+        }
+
+        html += `
+          <div class="exam-q-block">
+            <div><strong>${i + 1}.</strong> ${formatInline(q.question)}</div>
+            <div class="exam-radio-row">
+              ${q.choices.map((ch, cIdx) => {
+                let cls = "exam-opt";
+                const checked = chosen === cIdx;
+                if (isGraded) {
+                  if (q.answer.includes(cIdx)) cls += " graded-correct";
+                  else if (checked) cls += " graded-wrong";
+                }
+                return `
+                  <label class="${cls}">
+                    <input type="radio" name="exam-q-${qid}" value="${cIdx}" ${checked ? "checked" : ""} ${isGraded ? "disabled" : ""} data-exam-qcm="${qid}" />
+                    <span><strong>${letters[cIdx]}.</strong> ${formatInline(ch)}</span>
+                  </label>
+                `;
+              }).join("")}
+            </div>
+            ${isGraded ? `<p style="font-size:0.84rem;margin-top:0.45rem;color:var(--text-muted)">${q.answer.includes(chosen) ? "✅ +0,5 pt" : "❌ 0 pt"} — ${formatInline(q.explanation)}</p>` : ""}
+          </div>
+        `;
+      }
+      return html;
+    };
+
+    stage.innerHTML = `
+      ${isGraded ? `
+        <div class="exam-result-banner" id="exam-banner">
+          <div class="exam-final-grade" id="exam-score-total">${scores.total.toFixed(1)} / 20</div>
+          <div>
+            <h2 style="margin-bottom:0.35rem">Correction du Partiel Blanc SallesCampus</h2>
+            <p style="font-size:0.92rem;opacity:0.95">Tes 20 QCM sont déjà notés (${scores.qcmTotal.toFixed(1)} / 10). Coche ci-dessous les idées présentes dans tes réponses rédigées (L1, L2, C1, C2, C3) pour calculer ta note finale exacte !</p>
+            <div class="exam-breakdown" id="exam-score-breakdown">
+              <span>🌿 Git : ${scores.git.toFixed(1)} / 6</span>
+              <span>📊 Gestion : ${scores.gestion.toFixed(1)} / 6</span>
+              <span>📐 UML : ${scores.uml.toFixed(1)} / 8</span>
+            </div>
+          </div>
+        </div>
+      ` : ""}
+
+      <div class="exam-sticky-bar">
+        <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">
+          ${examSession.timed
+            ? `<span class="timer-display" id="exam-timer-val">${formatTimer(examSession.remainingSec)}</span>
+               ${!isGraded ? `<button class="btn btn-secondary btn-sm" id="exam-pause-btn">${examSession.paused ? "▶ Reprendre" : "⏸ Pause"}</button>` : ""}`
+            : `<span class="badge badge-primary">Mode libre sans chrono</span>`
+          }
+          <span style="font-size:0.88rem;font-weight:600;color:var(--text-muted)" id="exam-qcm-counter">QCM complétés : ${answeredCount} / 20</span>
+        </div>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+          ${!isGraded
+            ? `<button class="btn btn-primary btn-sm" id="exam-submit-btn">✅ Rendre la copie &amp; corriger</button>`
+            : `<button class="btn btn-primary btn-sm" id="exam-redo-btn">🔄 Refaire le partiel blanc</button>`
+          }
+          <button class="btn btn-secondary btn-sm" id="exam-quit-btn">Quitter</button>
+        </div>
+      </div>
+
+      <!-- Rappel énoncé -->
+      <div class="card exam-section">
+        <h3 style="color:var(--accent)">Rappel de l'énoncé — SallesCampus</h3>
+        <p style="font-size:0.93rem">${escHtml(ex.scenario)}</p>
+      </div>
+
+      <!-- PARTIE A : GIT -->
+      <div class="card exam-section">
+        <h2>Partie A — Git et GitHub (6 points : 8 QCM + 2 lectures courtes)</h2>
+        ${renderQcmRange(0, 8)}
+        <h3 style="margin-top:1.25rem;color:var(--git-color)">Lectures courtes Git (2 points)</h3>
+        ${ex.gitReadings.map(r => `
+          <div class="exam-q-block">
+            <p style="font-weight:700;margin-bottom:0.35rem">${escHtml(r.code)} (${r.points} pt) — ${formatInline(r.prompt)}</p>
+            <textarea class="open-draft" data-exam-text="${r.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse courte en 1 ou 2 phrases…">${escHtml(examSession.textAnswers[r.id] || "")}</textarea>
+            ${isGraded ? `
+              <div class="rubric-box">
+                <strong style="display:block;margin-bottom:0.4rem;font-size:0.86rem">Barème enseignant — coche les idées présentes dans ta réponse :</strong>
+                ${r.rubric.map((rub, rIdx) => {
+                  const key = `${r.id}-${rIdx}`;
+                  return `<label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span>${escHtml(rub.text)} <strong>(+${rub.pts} pt)</strong></span></label>`;
+                }).join("")}
+              </div>
+            ` : ""}
+          </div>
+        `).join("")}
+      </div>
+
+      <!-- PARTIE B : GESTION DE PROJET -->
+      <div class="card exam-section">
+        <h2>Partie B — Gestion de projet &amp; Agile (6 points : 12 QCM)</h2>
+        ${renderQcmRange(8, 20)}
+      </div>
+
+      <!-- PARTIE C : UML -->
+      <div class="card exam-section">
+        <h2>Partie C — Lire et corriger trois diagrammes UML (8 points)</h2>
+        ${ex.umlSections.map(sec => `
+          <div style="margin-top:1.1rem;padding-top:1rem;border-top:2px solid var(--border)">
+            <h3>${escHtml(sec.title)}</h3>
+            <p style="font-size:0.9rem;color:var(--text-muted)">${escHtml(sec.intro)}</p>
+            <div class="uml-media-box">
+              <img src="${sec.image}" alt="${escHtml(sec.title)}" data-zoom-src="${sec.image}" data-zoom-cap="${escHtml(sec.title)}" />
+              <div class="zoom-hint">🔍 Clique sur l'image pour agrandir</div>
+            </div>
+            ${sec.items.map(it => `
+              <div class="exam-q-block">
+                <p style="font-weight:700;margin-bottom:0.4rem"><span class="badge badge-uml">${escHtml(it.label)}</span> ${formatInline(it.prompt)}</p>
+                <textarea class="open-draft" data-exam-text="${it.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse…">${escHtml(examSession.textAnswers[it.id] || "")}</textarea>
+                ${isGraded ? `
+                  <div class="rubric-box">
+                    <strong style="display:block;margin-bottom:0.4rem;font-size:0.86rem">Corrigé enseignant — coche chaque idée présente :</strong>
+                    ${it.rubric.map((rub, rIdx) => {
+                      const key = `${it.id}-${rIdx}`;
+                      return `<label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span>${escHtml(rub.text)} <strong>(+${rub.pts} pt)</strong></span></label>`;
+                    }).join("")}
+                  </div>
+                ` : ""}
+              </div>
+            `).join("")}
+          </div>
+        `).join("")}
+      </div>
+
+      ${!isGraded ? `
+        <div style="text-align:center;margin-top:1.25rem">
+          <button class="btn btn-primary" id="exam-submit-bottom" style="padding:0.85rem 1.8rem;font-size:1rem">✅ Rendre ma copie et afficher le corrigé</button>
+        </div>
+      ` : ""}
+    `;
+
+    // Bind events examen
+    stage.querySelectorAll("[data-zoom-src]").forEach(img => {
+      img.addEventListener("click", () => openLightbox(img.dataset.zoomSrc, img.dataset.zoomCap));
+    });
+    stage.querySelectorAll("[data-exam-qcm]").forEach(inp => {
+      inp.addEventListener("change", () => {
+        examSession.qcmAnswers[inp.dataset.examQcm] = parseInt(inp.value, 10);
+        const c = document.getElementById("exam-qcm-counter");
+        if (c) c.textContent = `QCM complétés : ${Object.keys(examSession.qcmAnswers).length} / 20`;
+      });
+    });
+    stage.querySelectorAll("[data-exam-text]").forEach(ta => {
+      ta.addEventListener("input", () => { examSession.textAnswers[ta.dataset.examText] = ta.value; });
+    });
+    stage.querySelectorAll("[data-rubric]").forEach(cb => {
+      cb.addEventListener("change", () => {
+        examSession.rubricChecks[cb.dataset.rubric] = cb.checked;
+        const sc = computeExamScores();
+        const totEl = document.getElementById("exam-score-total");
+        const bdEl = document.getElementById("exam-score-breakdown");
+        if (totEl) totEl.textContent = `${sc.total.toFixed(1)} / 20`;
+        if (bdEl) {
+          bdEl.innerHTML = `
+            <span>🌿 Git : ${sc.git.toFixed(1)} / 6</span>
+            <span>📊 Gestion : ${sc.gestion.toFixed(1)} / 6</span>
+            <span>📐 UML : ${sc.uml.toFixed(1)} / 8</span>
+          `;
+        }
+        saveExamBestScore();
+      });
+    });
+
+    document.getElementById("exam-pause-btn")?.addEventListener("click", () => {
+      examSession.paused = !examSession.paused;
+      renderExamStage();
+    });
+    document.getElementById("exam-submit-btn")?.addEventListener("click", gradeExam);
+    document.getElementById("exam-submit-bottom")?.addEventListener("click", gradeExam);
+    document.getElementById("exam-redo-btn")?.addEventListener("click", () => startExam(examSession.timed));
+    document.getElementById("exam-quit-btn")?.addEventListener("click", () => {
+      stopExamTimer();
+      examSession = null;
+      renderExamStage();
+    });
+  }
+
+  // =========================================================================
+  // Initialisation globale
+  // =========================================================================
+  function init() {
+    applyTheme();
+
+    // Navigation principale
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+    document.getElementById("brand-home")?.addEventListener("click", () => switchTab("dashboard"));
+
+    // Raccourcis data-goto
+    document.querySelectorAll("[data-goto]").forEach(el => {
+      el.addEventListener("click", () => switchTab(el.dataset.goto, { subtab: el.dataset.subtab }));
+    });
+    document.getElementById("btn-review-mistakes")?.addEventListener("click", () => {
+      switchTab("qcm", { theme: "mistakes" });
+    });
+
+    // Toggle thème
+    document.getElementById("theme-toggle")?.addEventListener("click", () => {
+      state.theme = state.theme === "dark" ? "light" : "dark";
+      saveState();
+      applyTheme();
+    });
+
+    // Reset progression
+    document.getElementById("reset-progress-btn")?.addEventListener("click", () => {
+      if (confirm("Réinitialiser toute ta progression locale (QCM, questions ouvertes, UML, partiel blanc) ?")) {
+        state = { theme: state.theme, qcmStats: {}, openRatings: {}, umlDone: {}, bestExam: null };
+        saveState();
+        renderDashboard();
+      }
+    });
+
+    // Sub-tabs Fiches
+    document.querySelectorAll("#sheets-subtabs .pill-tab").forEach(b => {
+      b.addEventListener("click", () => renderSheets(b.dataset.sheet));
+    });
+
+    // Filtres QCM
+    document.querySelectorAll("#qcm-theme-filter .pill-tab").forEach(b => {
+      b.addEventListener("click", () => {
+        qcmFilterTheme = b.dataset.theme;
+        syncQcmFilterUI();
+        startQcmSession();
+      });
+    });
+    document.getElementById("qcm-start-btn")?.addEventListener("click", startQcmSession);
+    document.getElementById("qcm-count")?.addEventListener("change", startQcmSession);
+
+    // Filtres Questions ouvertes
+    document.querySelectorAll("#open-theme-filter .pill-tab").forEach(b => {
+      b.addEventListener("click", () => {
+        openThemeFilter = b.dataset.theme;
+        document.querySelectorAll("#open-theme-filter .pill-tab").forEach(x => x.classList.toggle("active", x === b));
+        renderOpenList();
+      });
+    });
+    document.getElementById("open-search")?.addEventListener("input", e => {
+      openSearchTerm = e.target.value;
+      renderOpenList();
+    });
+
+    // Sub-tabs UML
+    document.querySelectorAll("#uml-subtabs .pill-tab").forEach(b => {
+      b.addEventListener("click", () => renderUmlView(b.dataset.umlView));
+    });
+
+    // Lightbox close
+    document.getElementById("lightbox-close")?.addEventListener("click", closeLightbox);
+    document.querySelector(".lightbox-backdrop")?.addEventListener("click", closeLightbox);
+
+    // Rendu initial
+    renderDashboard();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
