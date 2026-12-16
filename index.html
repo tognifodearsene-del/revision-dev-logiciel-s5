@@ -21,7 +21,8 @@
       <nav class="main-nav" aria-label="Navigation principale">
         <button class="nav-btn active" data-tab="dashboard">🏠 Accueil</button>
         <button class="nav-btn" data-tab="sheets">📘 Fiches</button>
-        <button class="nav-btn" data-tab="qcm">✅ QCM <span class="nav-pill" id="pill-qcm">67</span></button>
+        <button class="nav-btn" data-tab="qcm">✅ QCM <span class="nav-pill" id="pill-qcm">109</span></button>
+        <button class="nav-btn" data-tab="exercises">🏋️ Exercices</button>
         <button class="nav-btn" data-tab="open">✍️ Ouvertes <span class="nav-pill" id="pill-open">43</span></button>
         <button class="nav-btn" data-tab="uml">📐 Atelier UML <span class="nav-pill" id="pill-uml">8</span></button>
         <button class="nav-btn nav-btn-exam" data-tab="exam">⏱️ Partiel Blanc</button>
@@ -49,8 +50,9 @@
           </p>
           <div class="hero-actions">
             <button class="btn btn-primary" data-goto="qcm">🚀 Lancer un QCM</button>
-            <button class="btn btn-secondary" data-goto="uml">📐 Maîtriser les diagrammes UML</button>
-            <button class="btn btn-outline" data-goto="exam">⏱️ Faire le Partiel Blanc (2h)</button>
+            <button class="btn btn-secondary" data-goto="exercises">🏋️ Exercices par domaine</button>
+            <button class="btn btn-secondary" data-goto="uml">📐 Diagrammes UML</button>
+            <button class="btn btn-outline" data-goto="exam">⏱️ Partiel Blanc (2h)</button>
           </div>
         </div>
         <div class="exam-blueprint">
@@ -86,6 +88,22 @@
               <div>
                 <strong>Réviser mes erreurs QCM</strong>
                 <small id="mistakes-summary">Aucune erreur enregistrée pour l'instant</small>
+              </div>
+              <span class="qi-arrow">→</span>
+            </button>
+            <button class="quick-item" data-goto="exercises" data-subtab="files">
+              <span class="qi-icon">📁</span>
+              <div>
+                <strong>Réviser fichier par fichier (tout ton dossier)</strong>
+                <small>Séries QCM ciblées pour chacun des 7 fichiers de cours &amp; contrôles</small>
+              </div>
+              <span class="qi-arrow">→</span>
+            </button>
+            <button class="quick-item" data-goto="exercises" data-subtab="git">
+              <span class="qi-icon">🏋️</span>
+              <div>
+                <strong>Exercices pratiques par domaine (Git, Gestion, UML)</strong>
+                <small>Workflows à ordonner, tri MoSCoW/Eisenhower, ROI, Flash SVG UML</small>
               </div>
               <span class="qi-arrow">→</span>
             </button>
@@ -146,7 +164,7 @@
       <div class="section-head">
         <div>
           <h1>Entraînement QCM Interactif</h1>
-          <p>67 QCM tirés du partiel blanc S5, du contrôle Git, du QCM Agile et de l'aide-mémoire UML. Raccourcis clavier : <kbd>1</kbd>-<kbd>4</kbd> puis <kbd>Entrée</kbd>.</p>
+          <p>109 QCM couvrant chaque fichier du dossier (fiches Git &amp; Gestion, contrôle Git, QCM Agile, aide-mémoire UML et partiel blanc S5). Raccourcis : <kbd>1</kbd>-<kbd>4</kbd> puis <kbd>Entrée</kbd>.</p>
         </div>
       </div>
 
@@ -155,7 +173,7 @@
         <div class="filter-group">
           <label>Thème :</label>
           <div class="pill-tabs" id="qcm-theme-filter">
-            <button class="pill-tab active" data-theme="all">Tout (67)</button>
+            <button class="pill-tab active" data-theme="all">Tout (109)</button>
             <button class="pill-tab" data-theme="git">🌿 Git</button>
             <button class="pill-tab" data-theme="gestion">📊 Gestion</button>
             <button class="pill-tab" data-theme="uml">📐 UML</button>
@@ -163,6 +181,8 @@
           </div>
         </div>
         <div class="filter-group">
+          <label for="qcm-file-filter">Fichier :</label>
+          <select id="qcm-file-filter" class="select-input"></select>
           <label for="qcm-count">Nombre :</label>
           <select id="qcm-count" class="select-input">
             <option value="10">10 questions</option>
@@ -178,6 +198,26 @@
 
       <!-- Zone active du QCM -->
       <div id="qcm-stage"></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- ONGLET 3 BIS : EXERCICES PRATIQUES PAR DOMAINE & PAR FICHIER     -->
+    <!-- ================================================================ -->
+    <section id="tab-exercises" class="tab-panel">
+      <div class="section-head">
+        <div>
+          <h1>Exercices Pratiques par Domaine &amp; par Fichier</h1>
+          <p>Des ateliers interactifs ciblés sur chaque compétence de l'examen : workflows Git, outils de gestion de projet, symboles et bugs UML, et QCM dédiés à chaque fichier.</p>
+        </div>
+        <div class="pill-tabs" id="ex-subtabs">
+          <button class="pill-tab active" data-ex-view="files">📁 Par fichier du dossier</button>
+          <button class="pill-tab" data-ex-view="git">🌿 Exercices Git</button>
+          <button class="pill-tab" data-ex-view="gestion">📊 Exercices Gestion</button>
+          <button class="pill-tab" data-ex-view="uml">📐 Exercices UML</button>
+        </div>
+      </div>
+
+      <div id="exercises-stage"></div>
     </section>
 
     <!-- ================================================================ -->
@@ -253,6 +293,7 @@
   <!-- Données puis logique (compatible file:// et GitHub Pages sans serveur requis) -->
   <script src="data/sheets.js"></script>
   <script src="data/qcm.js"></script>
+  <script src="data/exercises.js"></script>
   <script src="data/open.js"></script>
   <script src="data/uml.js"></script>
   <script src="data/exam.js"></script>

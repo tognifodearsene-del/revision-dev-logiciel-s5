@@ -8,17 +8,29 @@
   // Persistance & État global
   // =========================================================================
   function loadState() {
+    const defaults = {
+      theme: "light",
+      qcmStats: {},      // { [id]: { attempts, correct, lastWrong } }
+      openRatings: {},   // { [id]: "review" | "medium" | "mastered" }
+      umlDone: {},       // { [id]: true }
+      exercisesDone: {}, // { [id]: true }
+      bestExam: null     // { score, git, gestion, uml, date }
+    };
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaults,
+          ...parsed,
+          qcmStats: parsed.qcmStats || {},
+          openRatings: parsed.openRatings || {},
+          umlDone: parsed.umlDone || {},
+          exercisesDone: parsed.exercisesDone || {}
+        };
+      }
     } catch (_) {}
-    return {
-      theme: "light",
-      qcmStats: {},     // { [id]: { attempts, correct, lastWrong } }
-      openRatings: {},  // { [id]: "review" | "medium" | "mastered" }
-      umlDone: {},      // { [id]: true }
-      bestExam: null    // { score, git, gestion, uml, date }
-    };
+    return defaults;
   }
 
   let state = loadState();
@@ -102,14 +114,23 @@
     if (tabName === "dashboard") renderDashboard();
     if (tabName === "sheets") renderSheets(opts.subtab || currentSheetTab);
     if (tabName === "qcm") {
-      if (opts.theme) {
+      if (opts.file) {
+        qcmFilterTheme = "all";
+        qcmFilterFile = opts.file;
+        const countSel = document.getElementById("qcm-count");
+        if (countSel && opts.count) countSel.value = opts.count;
+        syncQcmFilterUI();
+        startQcmSession();
+      } else if (opts.theme) {
         qcmFilterTheme = opts.theme;
+        qcmFilterFile = "all";
         syncQcmFilterUI();
         startQcmSession();
       } else if (!qcmSession) {
         startQcmSession();
       }
     }
+    if (tabName === "exercises") renderExercisesView(opts.subtab || currentExView);
     if (tabName === "open") renderOpenList();
     if (tabName === "uml") renderUmlView(opts.subtab || currentUmlView);
     if (tabName === "exam") renderExamStage();
@@ -146,6 +167,8 @@
     const mistakes = DATA.qcm.filter(q => state.qcmStats[q.id] && state.qcmStats[q.id].lastWrong);
     const masteredOpen = DATA.openQuestions.filter(q => state.openRatings[q.id] === "mastered").length;
     const doneUml = DATA.umlCases.filter(c => state.umlDone[c.id]).length;
+    const totalExItems = getAllExerciseIds().length;
+    const doneExItems = getAllExerciseIds().filter(id => state.exercisesDone[id]).length;
 
     const bestText = state.bestExam ? `${state.bestExam.score.toFixed(1)} / 20` : "— / 20";
     const bestSub = state.bestExam
@@ -157,6 +180,11 @@
         <span class="stat-label">QCM maîtrisés</span>
         <span class="stat-value" style="color:var(--accent)">${masteredQcm} / ${totalQcm}</span>
         <span class="stat-sub">${Math.round((masteredQcm / totalQcm) * 100)} % réussis sans erreur récente</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Exercices pratiques</span>
+        <span class="stat-value" style="color:var(--git-color)">${doneExItems} / ${totalExItems}</span>
+        <span class="stat-sub">Ateliers Git, Gestion &amp; UML réussis</span>
       </div>
       <div class="stat-card">
         <span class="stat-label">Questions ouvertes</span>
@@ -186,11 +214,18 @@
       const tQcm = DATA.qcm.filter(q => q.theme === t.key);
       const tOpen = DATA.openQuestions.filter(q => q.theme === t.key);
       const tUml = t.key === "uml" ? DATA.umlCases : [];
-      const total = tQcm.length + tOpen.length + tUml.length;
+      const exObj = DATA.exercises || {};
+      const tExIds = t.key === "git"
+        ? [...(exObj.git?.ordering || []), ...(exObj.git?.audits || [])].map(x => x.id)
+        : t.key === "gestion"
+        ? [...(exObj.gestion?.classifiers || []), ...(exObj.gestion?.roiChallenges || [])].map(x => x.id)
+        : [...(exObj.uml?.symbolFlash || []), ...(exObj.uml?.diagramChooser || []), ...(exObj.uml?.bugHunt || []), ...(exObj.uml?.decoders || [])].map(x => x.id);
+      const total = tQcm.length + tOpen.length + tUml.length + tExIds.length;
       const done =
         tQcm.filter(q => state.qcmStats[q.id] && !state.qcmStats[q.id].lastWrong).length +
         tOpen.filter(q => state.openRatings[q.id] === "mastered").length +
-        tUml.filter(c => state.umlDone[c.id]).length;
+        tUml.filter(c => state.umlDone[c.id]).length +
+        tExIds.filter(id => state.exercisesDone[id]).length;
       const pct = total ? Math.round((done / total) * 100) : 0;
       return `
         <div class="prog-item">
@@ -408,22 +443,37 @@
   // 3. MOTEUR QCM INTERACTIF
   // =========================================================================
   let qcmFilterTheme = "all";
+  let qcmFilterFile = "all";
   let qcmSession = null;
+
+  function populateQcmFileSelect() {
+    const sel = document.getElementById("qcm-file-filter");
+    if (!sel || !DATA.sourceFiles) return;
+    sel.innerHTML = DATA.sourceFiles.map(sf => {
+      const count = sf.key === "all" ? DATA.qcm.length : DATA.qcm.filter(q => q.file === sf.key).length;
+      const lbl = sf.key === "all" ? `Tous les fichiers (${count})` : `${sf.label} (${count})`;
+      return `<option value="${sf.key}">${escHtml(lbl)}</option>`;
+    }).join("");
+    sel.value = qcmFilterFile;
+  }
 
   function syncQcmFilterUI() {
     document.querySelectorAll("#qcm-theme-filter .pill-tab").forEach(b => {
       b.classList.toggle("active", b.dataset.theme === qcmFilterTheme);
     });
+    const sel = document.getElementById("qcm-file-filter");
+    if (sel) sel.value = qcmFilterFile;
   }
 
   function startQcmSession() {
-    let pool = [];
-    if (qcmFilterTheme === "all") {
-      pool = DATA.qcm.slice();
-    } else if (qcmFilterTheme === "mistakes") {
-      pool = DATA.qcm.filter(q => state.qcmStats[q.id] && state.qcmStats[q.id].lastWrong);
-    } else {
-      pool = DATA.qcm.filter(q => q.theme === qcmFilterTheme);
+    let pool = DATA.qcm.slice();
+    if (qcmFilterFile && qcmFilterFile !== "all") {
+      pool = pool.filter(q => q.file === qcmFilterFile);
+    }
+    if (qcmFilterTheme === "mistakes") {
+      pool = pool.filter(q => state.qcmStats[q.id] && state.qcmStats[q.id].lastWrong);
+    } else if (qcmFilterTheme !== "all") {
+      pool = pool.filter(q => q.theme === qcmFilterTheme);
     }
 
     const doShuffle = document.getElementById("qcm-shuffle")?.checked ?? true;
@@ -457,6 +507,7 @@
       `;
       document.getElementById("qcm-fallback-all")?.addEventListener("click", () => {
         qcmFilterTheme = "all";
+        qcmFilterFile = "all";
         syncQcmFilterUI();
         startQcmSession();
       });
@@ -636,6 +687,633 @@
       else if (q.multi && qcmSession.selected.length > 0) submitQcmAnswer();
     }
   });
+
+  // =========================================================================
+  // 3 BIS. EXERCICES PRATIQUES PAR DOMAINE & PAR FICHIER DU DOSSIER
+  // =========================================================================
+  let currentExView = "files";
+  const exRuntime = {
+    ordering: {},   // { [id]: { pool: number[], placed: number[], checked: boolean } }
+    choiceAns: {},  // { [id]: number }
+    clsAns: {},     // { [deckId + "-" + itemIdx]: number }
+    roiVal: {},     // { [id]: { raw: string, checked: boolean, ok: boolean } }
+    symShuffle: {}, // { [id]: number[] } (mapping displayedIdx -> originalIdx)
+    chooserAns: {}  // { [id]: string }
+  };
+
+  function getAllExerciseIds() {
+    const ex = DATA.exercises;
+    if (!ex) return [];
+    return [
+      ...ex.git.ordering.map(x => x.id),
+      ...ex.git.audits.map(x => x.id),
+      ...ex.gestion.classifiers.map(x => x.id),
+      ...ex.gestion.roiChallenges.map(x => x.id),
+      ...ex.uml.symbolFlash.map(x => x.id),
+      ...ex.uml.diagramChooser.map(x => x.id),
+      ...ex.uml.bugHunt.map(x => x.id),
+      ...ex.uml.decoders.map(x => x.id)
+    ];
+  }
+
+  function markExerciseDone(id) {
+    if (!state.exercisesDone[id]) {
+      state.exercisesDone[id] = true;
+      saveState();
+    }
+  }
+
+  function initOrderingState(mission) {
+    if (!exRuntime.ordering[mission.id]) {
+      const idxs = mission.steps.map((_, i) => i);
+      let mixed = shuffle(idxs);
+      if (mixed.every((v, i) => v === i) && mixed.length > 1) {
+        [mixed[0], mixed[1]] = [mixed[1], mixed[0]];
+      }
+      exRuntime.ordering[mission.id] = { pool: mixed, placed: [], checked: false };
+    }
+    return exRuntime.ordering[mission.id];
+  }
+
+  function renderFilesDeckView() {
+    const fileCards = [
+      {
+        key: "fiche-git",
+        filename: "Fiche_revision_Git.docx",
+        theme: "git",
+        desc: "Les 3 zones Git (Salle A/B/C), git add -p, restore vs reset, branches, merge vs rebase, Gitflow, stash, PR et Actions.",
+        exTab: "git",
+        exLabel: "🏋️ Exercices Git"
+      },
+      {
+        key: "controle-git",
+        filename: "git_controle.odt",
+        theme: "git",
+        desc: "Les 10 QCM officiels du contrôle Git (fetch, branches, PR, on:, pre-commit, rm, conflits, reset --hard) + workflow pratique.",
+        exTab: "git",
+        exLabel: "🏋️ Workflows & Audits Git"
+      },
+      {
+        key: "fiche-gestion",
+        filename: "Fiche_revision_Gestion_de_projet.docx",
+        theme: "gestion",
+        desc: "Projet vs activité courante, cadrage, division du travail, Gantt vs PERT, Agile/Scrum/Kanban, KPI, ROI et 4 cérémonies.",
+        exTab: "gestion",
+        exLabel: "🏋️ Exercices Gestion & ROI"
+      },
+      {
+        key: "qcm-agile",
+        filename: "QCM_Gestion_de_Projet_Agile.docx",
+        theme: "gestion",
+        desc: "Les 21 QCM complets sur le Manifeste Agile, Scrum (rôles, tailles, sprints), Kanban, Cycle en V, KPI et ROI.",
+        exTab: "gestion",
+        exLabel: "🏋️ Ateliers Scrum & Tri"
+      },
+      {
+        key: "aide-uml",
+        filename: "Aide_memoire_UML_symboles.pdf",
+        theme: "uml",
+        desc: "Tous les symboles des 6 diagrammes (Cas d'utilisation, Activité, États, Classes, Objets, Séquence) + multiplicités + transitions.",
+        exTab: "uml",
+        exLabel: "🏋️ Flash SVG & Bugs UML"
+      },
+      {
+        key: "revision-uml",
+        filename: "revision_UML.docx & Corrigé",
+        theme: "uml",
+        desc: "Cours UML + les 3 grandes analyses corrigées : Courriel (Séquence), Robot tondeuse (États) et Demande de crédit (Activité).",
+        umlSubtab: "analyser",
+        exLabel: "📐 Analyser les 3 diagrammes"
+      },
+      {
+        key: "partiel-s5",
+        filename: "revision_S5.docx & Corrigé (SallesCampus)",
+        theme: "all",
+        desc: "Le partiel blanc complet (8 QCM Git + 12 QCM Gestion RACI/MoSCoW/Eisenhower + lecture Git + 3 audits UML SallesCampus).",
+        examLink: true,
+        exLabel: "⏱️ Lancer le Partiel Blanc (2h)"
+      }
+    ];
+
+    return `
+      <div class="callout tip" style="margin-bottom:1.1rem">
+        <strong>Révision ciblée par fichier :</strong> Chaque carte correspond directement à un fichier de ton dossier de révision. Clique sur <strong>Lancer les QCM</strong> pour t'entraîner exclusivement sur ce fichier, ou ouvre les exercices pratiques associés !
+      </div>
+      <div class="files-deck-grid">
+        ${fileCards.map(fc => {
+          const qs = DATA.qcm.filter(q => q.file === fc.key);
+          const mastered = qs.filter(q => state.qcmStats[q.id] && !state.qcmStats[q.id].lastWrong).length;
+          const pct = qs.length ? Math.round((mastered / qs.length) * 100) : 0;
+          const barColor = fc.theme === "git" ? "var(--git-color)" : fc.theme === "gestion" ? "var(--gestion-color)" : fc.theme === "uml" ? "var(--uml-color)" : "var(--accent)";
+          return `
+            <article class="card file-deck-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap">
+                ${fc.theme === "all" ? `<span class="badge badge-primary">⏱️ Tout-en-un S5</span>` : themeBadge(fc.theme)}
+                <span class="badge ${pct === 100 ? "badge-success" : "badge-primary"}">${mastered} / ${qs.length} QCM maîtrisés</span>
+              </div>
+              <h3>${escHtml(fc.filename)}</h3>
+              <p>${escHtml(fc.desc)}</p>
+              <div class="prog-bar"><div class="prog-fill" style="width:${pct}%;background:${barColor}"></div></div>
+              <div class="file-deck-actions">
+                <button class="btn btn-primary btn-sm" data-launch-file="${fc.key}">✅ Lancer les ${qs.length} QCM</button>
+                ${fc.exTab ? `<button class="btn btn-secondary btn-sm" data-jump-ex="${fc.exTab}">${escHtml(fc.exLabel)}</button>` : ""}
+                ${fc.umlSubtab ? `<button class="btn btn-secondary btn-sm" data-jump-uml="${fc.umlSubtab}">${escHtml(fc.exLabel)}</button>` : ""}
+                ${fc.examLink ? `<button class="btn btn-outline btn-sm" data-jump-exam="1">${escHtml(fc.exLabel)}</button>` : ""}
+              </div>
+            </article>
+          `;
+        }).join("")}
+      </div>
+    `;
+  }
+
+  function renderGitExercisesView() {
+    const g = DATA.exercises.git;
+    const orderingHtml = g.ordering.map(m => {
+      const st = initOrderingState(m);
+      const allPlaced = st.placed.length === m.steps.length;
+      const isPerfect = st.checked && allPlaced && st.placed.every((v, idx) => v === idx);
+      const doneBadge = state.exercisesDone[m.id] ? `<span class="badge badge-success">✓ Réussi</span>` : "";
+
+      return `
+        <article class="card order-card">
+          <div class="card-header" style="flex-wrap:wrap;margin-bottom:0.5rem">
+            <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+              <span class="badge badge-git">🌿 Workflow à ordonner</span>
+              <span class="badge badge-primary">${escHtml(m.source)}</span>
+              ${doneBadge}
+            </div>
+            <button class="btn btn-secondary btn-sm" data-ord-reset="${m.id}">↺ Réinitialiser</button>
+          </div>
+          <h3>${escHtml(m.title)}</h3>
+          <p style="font-size:0.9rem;color:var(--text-muted)">${formatInline(m.prompt)}</p>
+
+          <div style="margin-top:0.75rem">
+            <strong style="font-size:0.82rem;color:var(--accent)">Ta séquence (${st.placed.length} / ${m.steps.length}) — clique sur une étape pour la retirer :</strong>
+            <div class="order-slots">
+              ${st.placed.length === 0
+                ? `<p style="font-size:0.84rem;color:var(--text-light);font-style:italic">Clique ci-dessous sur la première étape…</p>`
+                : st.placed.map((origIdx, pos) => {
+                    let cls = "order-chip placed";
+                    if (st.checked) cls += origIdx === pos ? " step-ok" : " step-ko";
+                    return `<button class="${cls}" data-ord-remove="${m.id}" data-pos="${pos}">
+                      <span class="order-num">${pos + 1}</span>
+                      <span>${escHtml(m.steps[origIdx])}</span>
+                    </button>`;
+                  }).join("")
+              }
+            </div>
+          </div>
+
+          ${st.pool.length > 0 ? `
+            <div style="margin-top:0.75rem">
+              <strong style="font-size:0.82rem;color:var(--text-muted)">Étapes disponibles (clique dans le bon ordre) :</strong>
+              <div class="order-pool">
+                ${st.pool.map(origIdx => `
+                  <button class="order-chip" data-ord-pick="${m.id}" data-orig="${origIdx}">
+                    <span class="order-num" style="background:var(--border-strong);color:var(--text-main)">+</span>
+                    <span>${escHtml(m.steps[origIdx])}</span>
+                  </button>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          <div style="margin-top:0.85rem;display:flex;gap:0.6rem;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" data-ord-check="${m.id}" ${!allPlaced ? "disabled" : ""}>Vérifier l'ordre</button>
+          </div>
+
+          ${st.checked ? `
+            <div class="qcm-feedback ${isPerfect ? "ok" : "ko"}" style="margin-top:0.85rem">
+              <strong class="fb-title">${isPerfect ? "✅ Parfait ! Ordre 100 % exact." : "❌ Certains éléments ne sont pas au bon rang (en rouge)."}</strong>
+              <div>${formatInline(m.explanation)}</div>
+              ${!isPerfect ? `<div style="margin-top:0.5rem;font-size:0.84rem"><strong>Ordre attendu :</strong><br>${m.steps.map((s, i) => `${i + 1}. <code>${escHtml(s)}</code>`).join("<br>")}</div>` : ""}
+            </div>
+          ` : ""}
+        </article>
+      `;
+    }).join("");
+
+    const auditsHtml = g.audits.map(a => renderSingleChoiceExerciseCard(a, "badge-git", "🌿 Audit Git")).join("");
+
+    return `
+      <h2 class="ex-section-title">🔀 Atelier 1 — Reconstituer des workflows Git dans l'ordre (3 missions)</h2>
+      ${orderingHtml}
+      <h2 class="ex-section-title">🖥️ Atelier 2 — Audits de sorties terminal, conflits, PR &amp; CI (6 cas)</h2>
+      <div class="ex-cards-grid">${auditsHtml}</div>
+    `;
+  }
+
+  function renderGestionExercisesView() {
+    const ge = DATA.exercises.gestion;
+    const classifiersHtml = ge.classifiers.map(deck => {
+      const answeredCount = deck.items.filter((_, idx) => exRuntime.clsAns[`${deck.id}-${idx}`] !== undefined).length;
+      const correctCount = deck.items.filter((it, idx) => exRuntime.clsAns[`${deck.id}-${idx}`] === it.cat).length;
+      const doneBadge = state.exercisesDone[deck.id] ? `<span class="badge badge-success">✓ Maîtrisé</span>` : "";
+
+      return `
+        <article class="card classifier-card">
+          <div class="card-header" style="flex-wrap:wrap;margin-bottom:0.4rem">
+            <div style="display:flex;gap:0.45rem;align-items:center;flex-wrap:wrap">
+              <span class="badge badge-gestion">📊 Tri rapide</span>
+              <span class="badge badge-primary">${escHtml(deck.source)}</span>
+              ${doneBadge}
+            </div>
+            <div style="display:flex;gap:0.6rem;align-items:center">
+              <strong style="font-size:0.86rem;color:var(--accent)">Score : ${correctCount} / ${deck.items.length}</strong>
+              <button class="btn btn-secondary btn-sm" data-cls-reset="${deck.id}">↺ Reset</button>
+            </div>
+          </div>
+          <h3>${escHtml(deck.title)}</h3>
+          <p style="font-size:0.89rem;color:var(--text-muted);margin-bottom:0.6rem">${formatInline(deck.prompt)}</p>
+
+          ${deck.items.map((it, idx) => {
+            const key = `${deck.id}-${idx}`;
+            const chosen = exRuntime.clsAns[key];
+            const hasAns = chosen !== undefined;
+            const isOk = hasAns && chosen === it.cat;
+            return `
+              <div class="cls-item">
+                <div class="cls-text">${idx + 1}. ${formatInline(it.text)}</div>
+                <div class="cls-btns">
+                  ${deck.categories.map((catLabel, cIdx) => {
+                    let cls = "cls-btn";
+                    if (hasAns) {
+                      if (cIdx === it.cat) cls += " ok";
+                      else if (cIdx === chosen) cls += " ko";
+                    }
+                    return `<button class="${cls}" data-cls-pick="${deck.id}" data-item="${idx}" data-cat="${cIdx}" ${hasAns ? "disabled" : ""}>${escHtml(catLabel)}</button>`;
+                  }).join("")}
+                </div>
+                ${hasAns ? `<div class="cls-why">${isOk ? "✅" : "❌"} ${formatInline(it.why)}</div>` : ""}
+              </div>
+            `;
+          }).join("")}
+          ${answeredCount === deck.items.length ? `<div class="callout ${correctCount === deck.items.length ? "tip" : "warn"}" style="margin-top:0.7rem"><strong>Bilan de l'atelier :</strong> ${correctCount} / ${deck.items.length} bien classé(s).</div>` : ""}
+        </article>
+      `;
+    }).join("");
+
+    const roiHtml = ge.roiChallenges.map(r => {
+      const st = exRuntime.roiVal[r.id] || { raw: "", checked: false, ok: false };
+      return `
+        <article class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;margin-bottom:0.45rem;flex-wrap:wrap">
+            <span class="badge badge-gestion">🧮 Calcul ROI</span>
+            ${state.exercisesDone[r.id] ? `<span class="badge badge-success">✓ Réussi</span>` : `<span class="badge badge-primary">${escHtml(r.source)}</span>`}
+          </div>
+          <h3 style="font-size:1rem">${escHtml(r.title)}</h3>
+          <p style="font-size:0.9rem">${formatInline(r.prompt)}</p>
+          <div class="roi-input-row">
+            <input type="number" step="0.1" class="text-input" style="width:120px" placeholder="Ex: 30" value="${escHtml(st.raw)}" data-roi-input="${r.id}" />
+            <strong>${escHtml(r.unit)}</strong>
+            <button class="btn btn-primary btn-sm" data-roi-check="${r.id}">Vérifier</button>
+          </div>
+          ${st.checked ? `
+            <div class="qcm-feedback ${st.ok ? "ok" : "ko"}" style="margin-top:0.75rem;padding:0.7rem 0.85rem">
+              <strong class="fb-title">${st.ok ? "✅ Exact !" : `❌ Attendu : ${r.expected} %`}</strong>
+              <small>Formule : <code>${escHtml(r.formula)}</code></small>
+            </div>
+          ` : ""}
+        </article>
+      `;
+    }).join("");
+
+    return `
+      <h2 class="ex-section-title">🏷️ Atelier 1 — Tri rapide : User Stories, Incidents, MoSCoW, Eisenhower &amp; Scrum (5 ateliers)</h2>
+      ${classifiersHtml}
+      <h2 class="ex-section-title">🧮 Atelier 2 — Mini-défis de calcul du ROI (4 exercices)</h2>
+      <div class="roi-ex-grid">${roiHtml}</div>
+    `;
+  }
+
+  function renderUmlExercisesView() {
+    const u = DATA.exercises.uml;
+    const allDiagramNames = ["Cas d'utilisation", "Activité", "États-transitions", "Séquence", "Classes", "Objets"];
+
+    // 1. Flash SVG Symbol Recognition
+    const symScore = u.symbolFlash.filter(s => {
+      const order = exRuntime.symShuffle[s.id];
+      const chosen = exRuntime.choiceAns[s.id];
+      return order && chosen !== undefined && order[chosen] === s.answer;
+    }).length;
+
+    const symHtml = u.symbolFlash.map((s, sIdx) => {
+      if (!exRuntime.symShuffle[s.id]) {
+        exRuntime.symShuffle[s.id] = shuffle(s.choices.map((_, i) => i));
+      }
+      const order = exRuntime.symShuffle[s.id];
+      const chosen = exRuntime.choiceAns[s.id];
+      const hasAns = chosen !== undefined;
+      const isOk = hasAns && order[chosen] === s.answer;
+      const letters = ["A", "B", "C", "D"];
+
+      return `
+        <article class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem">
+            <span class="badge badge-uml">⚡ Symbole #${sIdx + 1}</span>
+            ${state.exercisesDone[s.id] ? `<span class="badge badge-success">✓ Reconnu</span>` : ""}
+          </div>
+          <div style="margin-bottom:0.6rem">${s.svg}</div>
+          <p style="font-weight:700;font-size:0.93rem;margin-bottom:0.65rem">${formatInline(s.question)}</p>
+          <div class="qcm-choices">
+            ${order.map((origIdx, dispIdx) => {
+              let cls = "choice-btn";
+              if (hasAns) {
+                if (origIdx === s.answer) cls += " correct";
+                else if (dispIdx === chosen) cls += " wrong";
+              }
+              return `<button class="${cls}" style="padding:0.55rem 0.75rem;font-size:0.86rem" data-sym-pick="${s.id}" data-disp="${dispIdx}" ${hasAns ? "disabled" : ""}>
+                <span class="choice-key" style="width:24px;height:24px;font-size:0.76rem">${letters[dispIdx]}</span>
+                <span>${formatInline(s.choices[origIdx])}</span>
+              </button>`;
+            }).join("")}
+          </div>
+          ${hasAns ? `<div class="cls-why" style="margin-top:0.65rem">${isOk ? "✅" : "❌"} ${formatInline(s.explanation)}</div>` : ""}
+        </article>
+      `;
+    }).join("");
+
+    // 2. Diagram Chooser (10 scenarios)
+    const chCorrect = u.diagramChooser.filter(c => exRuntime.chooserAns[c.id] === c.answer).length;
+    const chooserHtml = `
+      <article class="card classifier-card">
+        <div class="card-header" style="flex-wrap:wrap;margin-bottom:0.4rem">
+          <div>
+            <span class="badge badge-uml">🧭 Choix du diagramme</span>
+            <h3 style="margin-top:0.4rem">Quel diagramme UML choisir face à chacun de ces 10 besoins ?</h3>
+          </div>
+          <div style="display:flex;gap:0.6rem;align-items:center">
+            <strong style="font-size:0.88rem;color:var(--accent)">Score : ${chCorrect} / ${u.diagramChooser.length}</strong>
+            <button class="btn btn-secondary btn-sm" id="ex-chooser-reset">↺ Reset</button>
+          </div>
+        </div>
+        ${u.diagramChooser.map((item, idx) => {
+          const chosen = exRuntime.chooserAns[item.id];
+          const hasAns = chosen !== undefined;
+          const isOk = hasAns && chosen === item.answer;
+          return `
+            <div class="cls-item">
+              <div class="cls-text">${idx + 1}. ${formatInline(item.scenario)}</div>
+              <div class="cls-btns">
+                ${allDiagramNames.map(name => {
+                  let cls = "cls-btn";
+                  if (hasAns) {
+                    if (name === item.answer) cls += " ok";
+                    else if (name === chosen) cls += " ko";
+                  }
+                  return `<button class="${cls}" data-ch-pick="${item.id}" data-val="${escHtml(name)}" ${hasAns ? "disabled" : ""}>${escHtml(name)}</button>`;
+                }).join("")}
+              </div>
+              ${hasAns ? `<div class="cls-why">${isOk ? "✅" : "❌"} ${formatInline(item.why)}</div>` : ""}
+            </div>
+          `;
+        }).join("")}
+      </article>
+    `;
+
+    // 3. Bug Hunt SVG (5 mini-diagrams)
+    const bugHtml = u.bugHunt.map(b => renderSingleChoiceExerciseCard(b, "badge-uml", `🐛 ${b.type}`)).join("");
+
+    // 4. Transition & Multiplicity Decoders (6 cards)
+    const decHtml = u.decoders.map(d => renderSingleChoiceExerciseCard(d, "badge-uml", `🔎 ${d.badge}`)).join("");
+
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.5rem">
+        <h2 class="ex-section-title" style="margin:0">⚡ Atelier 1 — Flash Reconnaissance de Symboles SVG (${symScore} / ${u.symbolFlash.length})</h2>
+        <button class="btn btn-secondary btn-sm" id="ex-sym-reset">↺ Mélanger et recommencer</button>
+      </div>
+      <div class="ex-cards-grid" style="margin-top:0.85rem">${symHtml}</div>
+
+      <h2 class="ex-section-title">🧭 Atelier 2 — « Quel diagramme UML choisir ? » (10 besoins concrets)</h2>
+      ${chooserHtml}
+
+      <h2 class="ex-section-title">🐛 Atelier 3 — Chasse aux Erreurs UML Express (5 mini-schémas SVG piégés)</h2>
+      <div class="ex-cards-grid">${bugHtml}</div>
+
+      <h2 class="ex-section-title">🔎 Atelier 4 — Décodeur de Transitions &amp; Multiplicités (6 défis)</h2>
+      <div class="ex-cards-grid">${decHtml}</div>
+    `;
+  }
+
+  function renderSingleChoiceExerciseCard(item, badgeCls, badgeText) {
+    const chosen = exRuntime.choiceAns[item.id];
+    const hasAns = chosen !== undefined;
+    const isOk = hasAns && chosen === item.answer;
+    const letters = ["A", "B", "C", "D"];
+
+    return `
+      <article class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;margin-bottom:0.5rem">
+          <div style="display:flex;gap:0.4rem;align-items:center;flex-wrap:wrap">
+            <span class="badge ${badgeCls}">${escHtml(badgeText)}</span>
+            ${item.source ? `<span class="badge badge-primary">${escHtml(item.source)}</span>` : ""}
+          </div>
+          ${state.exercisesDone[item.id] ? `<span class="badge badge-success">✓ Réussi</span>` : ""}
+        </div>
+        ${item.title ? `<h3 style="font-size:1.02rem;margin-bottom:0.45rem">${escHtml(item.title)}</h3>` : ""}
+        ${item.rule ? `<p style="font-size:0.86rem;color:var(--text-muted);margin-bottom:0.5rem">${formatInline(item.rule)}</p>` : ""}
+        ${item.code ? formatCodeBlock(item.code) : ""}
+        ${item.svg ? `<div class="uml-media-box" style="margin:0.5rem 0 0.75rem;padding:0.55rem">${item.svg}</div>` : ""}
+        ${item.expression ? `<div class="expr-banner">${escHtml(item.expression)}</div>` : ""}
+        <p style="font-weight:700;font-size:0.93rem;margin-bottom:0.65rem">${formatInline(item.question)}</p>
+        <div class="qcm-choices">
+          ${item.choices.map((ch, idx) => {
+            let cls = "choice-btn";
+            if (hasAns) {
+              if (idx === item.answer) cls += " correct";
+              else if (idx === chosen) cls += " wrong";
+            }
+            return `<button class="${cls}" style="padding:0.58rem 0.78rem;font-size:0.87rem" data-ex-choice="${item.id}" data-idx="${idx}" ${hasAns ? "disabled" : ""}>
+              <span class="choice-key" style="width:24px;height:24px;font-size:0.78rem">${letters[idx]}</span>
+              <span>${formatInline(ch)}</span>
+            </button>`;
+          }).join("")}
+        </div>
+        ${hasAns ? `
+          <div class="qcm-feedback ${isOk ? "ok" : "ko"}" style="margin-top:0.75rem;padding:0.75rem 0.9rem">
+            <strong class="fb-title">${isOk ? "✅ Exact !" : "❌ Pas tout à fait :"}</strong>
+            <div style="font-size:0.87rem">${formatInline(item.explanation)}</div>
+          </div>
+        ` : ""}
+      </article>
+    `;
+  }
+
+  function renderExercisesView(view) {
+    currentExView = view;
+    document.querySelectorAll("#ex-subtabs .pill-tab").forEach(b => {
+      b.classList.toggle("active", b.dataset.exView === view);
+    });
+
+    const stage = document.getElementById("exercises-stage");
+    if (!stage || !DATA.exercises) return;
+
+    if (view === "files") stage.innerHTML = renderFilesDeckView();
+    else if (view === "git") stage.innerHTML = renderGitExercisesView();
+    else if (view === "gestion") stage.innerHTML = renderGestionExercisesView();
+    else if (view === "uml") stage.innerHTML = renderUmlExercisesView();
+
+    bindExercisesEvents(stage);
+  }
+
+  function bindExercisesEvents(stage) {
+    // Deck par fichier
+    stage.querySelectorAll("[data-launch-file]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        switchTab("qcm", { file: btn.dataset.launchFile, count: "all" });
+      });
+    });
+    stage.querySelectorAll("[data-jump-ex]").forEach(btn => {
+      btn.addEventListener("click", () => renderExercisesView(btn.dataset.jumpEx));
+    });
+    stage.querySelectorAll("[data-jump-uml]").forEach(btn => {
+      btn.addEventListener("click", () => switchTab("uml", { subtab: btn.dataset.jumpUml }));
+    });
+    stage.querySelectorAll("[data-jump-exam]").forEach(btn => {
+      btn.addEventListener("click", () => switchTab("exam"));
+    });
+
+    // Git workflow ordering
+    stage.querySelectorAll("[data-ord-pick]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.ordPick;
+        const orig = parseInt(btn.dataset.orig, 10);
+        const st = exRuntime.ordering[id];
+        st.pool = st.pool.filter(x => x !== orig);
+        st.placed.push(orig);
+        st.checked = false;
+        renderExercisesView(currentExView);
+      });
+    });
+    stage.querySelectorAll("[data-ord-remove]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.ordRemove;
+        const pos = parseInt(btn.dataset.pos, 10);
+        const st = exRuntime.ordering[id];
+        const [removed] = st.placed.splice(pos, 1);
+        st.pool.push(removed);
+        st.checked = false;
+        renderExercisesView(currentExView);
+      });
+    });
+    stage.querySelectorAll("[data-ord-check]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.ordCheck;
+        const st = exRuntime.ordering[id];
+        st.checked = true;
+        if (st.placed.every((v, i) => v === i)) markExerciseDone(id);
+        renderExercisesView(currentExView);
+      });
+    });
+    stage.querySelectorAll("[data-ord-reset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        delete exRuntime.ordering[btn.dataset.ordReset];
+        renderExercisesView(currentExView);
+      });
+    });
+
+    // Generic single-choice exercise cards (Git audits, UML bugHunt, UML decoders)
+    const allSingle = [
+      ...DATA.exercises.git.audits,
+      ...DATA.exercises.uml.bugHunt,
+      ...DATA.exercises.uml.decoders
+    ];
+    stage.querySelectorAll("[data-ex-choice]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.exChoice;
+        const idx = parseInt(btn.dataset.idx, 10);
+        exRuntime.choiceAns[id] = idx;
+        const obj = allSingle.find(x => x.id === id);
+        if (obj && obj.answer === idx) markExerciseDone(id);
+        renderExercisesView(currentExView);
+      });
+    });
+
+    // Gestion classifiers
+    stage.querySelectorAll("[data-cls-pick]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const deckId = btn.dataset.clsPick;
+        const itemIdx = parseInt(btn.dataset.item, 10);
+        const catIdx = parseInt(btn.dataset.cat, 10);
+        exRuntime.clsAns[`${deckId}-${itemIdx}`] = catIdx;
+        const deck = DATA.exercises.gestion.classifiers.find(d => d.id === deckId);
+        if (deck && deck.items.every((it, i) => exRuntime.clsAns[`${deckId}-${i}`] === it.cat)) {
+          markExerciseDone(deckId);
+        }
+        renderExercisesView(currentExView);
+      });
+    });
+    stage.querySelectorAll("[data-cls-reset]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const deckId = btn.dataset.clsReset;
+        const deck = DATA.exercises.gestion.classifiers.find(d => d.id === deckId);
+        if (deck) deck.items.forEach((_, i) => { delete exRuntime.clsAns[`${deckId}-${i}`]; });
+        renderExercisesView(currentExView);
+      });
+    });
+
+    // Gestion ROI numeric challenges
+    stage.querySelectorAll("[data-roi-input]").forEach(inp => {
+      inp.addEventListener("input", () => {
+        const id = inp.dataset.roiInput;
+        exRuntime.roiVal[id] = { ...(exRuntime.roiVal[id] || { checked: false, ok: false }), raw: inp.value };
+      });
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          stage.querySelector(`[data-roi-check="${inp.dataset.roiInput}"]`)?.click();
+        }
+      });
+    });
+    stage.querySelectorAll("[data-roi-check]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.roiCheck;
+        const ch = DATA.exercises.gestion.roiChallenges.find(x => x.id === id);
+        const inp = stage.querySelector(`[data-roi-input="${id}"]`);
+        const raw = inp ? inp.value.trim().replace(",", ".") : "";
+        const val = parseFloat(raw);
+        const ok = !Number.isNaN(val) && Math.abs(val - ch.expected) < 0.05;
+        exRuntime.roiVal[id] = { raw, checked: true, ok };
+        if (ok) markExerciseDone(id);
+        renderExercisesView(currentExView);
+      });
+    });
+
+    // UML Flash SVG symbols
+    stage.querySelectorAll("[data-sym-pick]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.symPick;
+        const disp = parseInt(btn.dataset.disp, 10);
+        exRuntime.choiceAns[id] = disp;
+        const s = DATA.exercises.uml.symbolFlash.find(x => x.id === id);
+        if (s && exRuntime.symShuffle[id][disp] === s.answer) markExerciseDone(id);
+        renderExercisesView(currentExView);
+      });
+    });
+    document.getElementById("ex-sym-reset")?.addEventListener("click", () => {
+      DATA.exercises.uml.symbolFlash.forEach(s => {
+        delete exRuntime.choiceAns[s.id];
+        delete exRuntime.symShuffle[s.id];
+      });
+      renderExercisesView("uml");
+    });
+
+    // UML Diagram chooser
+    stage.querySelectorAll("[data-ch-pick]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.chPick;
+        const val = btn.dataset.val;
+        exRuntime.chooserAns[id] = val;
+        const item = DATA.exercises.uml.diagramChooser.find(x => x.id === id);
+        if (item && item.answer === val) markExerciseDone(id);
+        renderExercisesView("uml");
+      });
+    });
+    document.getElementById("ex-chooser-reset")?.addEventListener("click", () => {
+      DATA.exercises.uml.diagramChooser.forEach(c => { delete exRuntime.chooserAns[c.id]; });
+      renderExercisesView("uml");
+    });
+  }
 
   // =========================================================================
   // 4. QUESTIONS OUVERTES & AUTO-ÉVALUATION
@@ -1283,8 +1961,8 @@
 
     // Reset progression
     document.getElementById("reset-progress-btn")?.addEventListener("click", () => {
-      if (confirm("Réinitialiser toute ta progression locale (QCM, questions ouvertes, UML, partiel blanc) ?")) {
-        state = { theme: state.theme, qcmStats: {}, openRatings: {}, umlDone: {}, bestExam: null };
+      if (confirm("Réinitialiser toute ta progression locale (QCM, exercices, questions ouvertes, UML, partiel blanc) ?")) {
+        state = { theme: state.theme, qcmStats: {}, openRatings: {}, umlDone: {}, exercisesDone: {}, bestExam: null };
         saveState();
         renderDashboard();
       }
@@ -1295,13 +1973,26 @@
       b.addEventListener("click", () => renderSheets(b.dataset.sheet));
     });
 
+    // Sub-tabs Exercices Pratiques
+    document.querySelectorAll("#ex-subtabs .pill-tab").forEach(b => {
+      b.addEventListener("click", () => renderExercisesView(b.dataset.exView));
+    });
+
     // Filtres QCM
+    populateQcmFileSelect();
     document.querySelectorAll("#qcm-theme-filter .pill-tab").forEach(b => {
       b.addEventListener("click", () => {
         qcmFilterTheme = b.dataset.theme;
+        if (qcmFilterTheme !== "mistakes") qcmFilterFile = "all";
         syncQcmFilterUI();
         startQcmSession();
       });
+    });
+    document.getElementById("qcm-file-filter")?.addEventListener("change", e => {
+      qcmFilterFile = e.target.value;
+      if (qcmFilterFile !== "all") qcmFilterTheme = "all";
+      syncQcmFilterUI();
+      startQcmSession();
     });
     document.getElementById("qcm-start-btn")?.addEventListener("click", startQcmSession);
     document.getElementById("qcm-count")?.addEventListener("change", startQcmSession);

@@ -995,4 +995,132 @@ kbd {
   border-top: 1px solid var(--border);
 }
 
+/* ==========================================================================
+   Exercices Pratiques par Domaine & Par Fichier
+   ========================================================================== */
+.ex-section-title {
+  font-size: 1.25rem;
+  margin: 1.6rem 0 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ex-section-title:first-child { margin-top: 0; }
+
+.files-deck-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 1rem;
+}
+.file-deck-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.file-deck-card h3 { font-size: 1.02rem; margin: 0; }
+.file-deck-card p { font-size: 0.86rem; color: var(--text-muted); margin: 0; }
+.file-deck-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: auto; padding-top: 0.35rem; }
+
+/* Workflow Ordering */
+.order-card { margin-bottom: 1.15rem; }
+.order-pool, .order-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+  margin: 0.7rem 0;
+}
+.order-chip {
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  transition: all 0.14s ease;
+}
+.order-chip:hover:not(:disabled) { border-color: var(--accent); background: var(--bg-card); }
+.order-chip.placed { border-color: var(--accent); background: var(--accent-soft); }
+.order-chip.step-ok { border-color: var(--success); background: var(--success-soft); }
+.order-chip.step-ko { border-color: var(--danger); background: var(--danger-soft); }
+.order-num {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.order-chip.step-ok .order-num { background: var(--success); }
+.order-chip.step-ko .order-num { background: var(--danger); }
+
+/* Classifier Cards */
+.classifier-card { margin-bottom: 1.25rem; }
+.cls-item {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--border);
+}
+.cls-item:first-of-type { border-top: none; }
+.cls-text { font-size: 0.94rem; font-weight: 600; margin-bottom: 0.55rem; }
+.cls-btns { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.cls-btn {
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.42rem 0.8rem;
+  border-radius: 99px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-main);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.cls-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.cls-btn.ok { background: var(--success); border-color: var(--success); color: #fff; }
+.cls-btn.ko { background: var(--danger); border-color: var(--danger); color: #fff; }
+.cls-why { font-size: 0.84rem; margin-top: 0.45rem; color: var(--text-muted); }
+
+/* ROI Challenges */
+.roi-ex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1rem;
+}
+.roi-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+/* UML Exercises Grids */
+.ex-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 1.1rem;
+}
+@media (max-width: 440px) { .ex-cards-grid { grid-template-columns: 1fr; } }
+
+.expr-banner {
+  font-family: var(--font-mono);
+  font-size: 0.94rem;
+  font-weight: 700;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  text-align: center;
+  margin: 0.55rem 0 0.75rem;
+}
+
 .hidden { display: none !important; }
