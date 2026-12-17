@@ -467,6 +467,13 @@
     if (sel) sel.value = qcmFilterFile;
   }
 
+  function withShuffledChoices(q) {
+    const perm = shuffle(q.choices.map((_, i) => i));
+    const newChoices = perm.map(origIdx => q.choices[origIdx]);
+    const newAnswer = q.answer.map(origAns => perm.indexOf(origAns)).sort((a, b) => a - b);
+    return { ...q, choices: newChoices, answer: newAnswer };
+  }
+
   function startQcmSession() {
     let pool = DATA.qcm.slice();
     if (qcmFilterFile && qcmFilterFile !== "all") {
@@ -481,10 +488,13 @@
     const doShuffle = document.getElementById("qcm-shuffle")?.checked ?? true;
     if (doShuffle) pool = shuffle(pool);
 
-    const countVal = document.getElementById("qcm-count")?.value || "20";
+    const countVal = document.getElementById("qcm-count")?.value || "25";
     if (countVal !== "all") {
       pool = pool.slice(0, parseInt(countVal, 10));
     }
+
+    // Mélange systématique et aléatoire de l'ordre des réponses A/B/C/D pour chaque question
+    pool = pool.map(withShuffledChoices);
 
     qcmSession = {
       questions: pool,
@@ -695,12 +705,13 @@
   // =========================================================================
   let currentExView = "files";
   const exRuntime = {
-    ordering: {},   // { [id]: { pool: number[], placed: number[], checked: boolean } }
-    choiceAns: {},  // { [id]: number }
-    clsAns: {},     // { [deckId + "-" + itemIdx]: number }
-    roiVal: {},     // { [id]: { raw: string, checked: boolean, ok: boolean } }
-    symShuffle: {}, // { [id]: number[] } (mapping displayedIdx -> originalIdx)
-    chooserAns: {}  // { [id]: string }
+    ordering: {},      // { [id]: { pool: number[], placed: number[], checked: boolean } }
+    choiceAns: {},     // { [id]: number }
+    choiceShuffle: {}, // { [id]: number[] }
+    clsAns: {},        // { [deckId + "-" + itemIdx]: number }
+    roiVal: {},        // { [id]: { raw: string, checked: boolean, ok: boolean } }
+    symShuffle: {},    // { [id]: number[] } (mapping displayedIdx -> originalIdx)
+    chooserAns: {}     // { [id]: string }
   };
 
   function getAllExerciseIds() {
@@ -1099,6 +1110,10 @@
   }
 
   function renderSingleChoiceExerciseCard(item, badgeCls, badgeText) {
+    if (!exRuntime.choiceShuffle[item.id]) {
+      exRuntime.choiceShuffle[item.id] = shuffle(item.choices.map((_, i) => i));
+    }
+    const order = exRuntime.choiceShuffle[item.id];
     const chosen = exRuntime.choiceAns[item.id];
     const hasAns = chosen !== undefined;
     const isOk = hasAns && chosen === item.answer;
@@ -1120,14 +1135,15 @@
         ${item.expression ? `<div class="expr-banner">${escHtml(item.expression)}</div>` : ""}
         <p style="font-weight:700;font-size:0.93rem;margin-bottom:0.65rem">${formatInline(item.question)}</p>
         <div class="qcm-choices">
-          ${item.choices.map((ch, idx) => {
+          ${order.map((origIdx, dispIdx) => {
+            const ch = item.choices[origIdx];
             let cls = "choice-btn";
             if (hasAns) {
-              if (idx === item.answer) cls += " correct";
-              else if (idx === chosen) cls += " wrong";
+              if (origIdx === item.answer) cls += " correct";
+              else if (origIdx === chosen) cls += " wrong";
             }
-            return `<button class="${cls}" style="padding:0.58rem 0.78rem;font-size:0.87rem" data-ex-choice="${item.id}" data-idx="${idx}" ${hasAns ? "disabled" : ""}>
-              <span class="choice-key" style="width:24px;height:24px;font-size:0.78rem">${letters[idx]}</span>
+            return `<button class="${cls}" style="padding:0.58rem 0.78rem;font-size:0.87rem" data-ex-choice="${item.id}" data-idx="${origIdx}" ${hasAns ? "disabled" : ""}>
+              <span class="choice-key" style="width:24px;height:24px;font-size:0.78rem">${letters[dispIdx]}</span>
               <span>${formatInline(ch)}</span>
             </button>`;
           }).join("")}
@@ -1705,6 +1721,7 @@
       paused: false,
       timerId: null,
       generated: mode === "real" ? buildRealFormatExam(selectedThirdUml) : null,
+      qcmChoicePerm: {},
       qcmAnswers: {},
       textAnswers: {},
       rubricChecks: {}
@@ -1840,21 +1857,26 @@
         html += `<p style="font-weight:700;font-size:0.88rem;color:var(--accent);margin-top:0.8rem">${escHtml(q.context || "")}</p>${formatCodeBlock(q.code)}`;
         lastCode = q.code;
       }
+      if (!examSession.qcmChoicePerm[qid]) {
+        examSession.qcmChoicePerm[qid] = shuffle(q.choices.map((_, i) => i));
+      }
+      const perm = examSession.qcmChoicePerm[qid];
       html += `
         <div class="exam-q-block">
           <div><strong>${startNum + idx}.</strong> ${formatInline(q.question)}</div>
           <div class="exam-radio-row">
-            ${q.choices.map((ch, cIdx) => {
+            ${perm.map((origIdx, dispIdx) => {
+              const ch = q.choices[origIdx];
               let cls = "exam-opt";
-              const checked = chosen === cIdx;
+              const checked = chosen === origIdx;
               if (isGraded) {
-                if (q.answer.includes(cIdx)) cls += " graded-correct";
+                if (q.answer.includes(origIdx)) cls += " graded-correct";
                 else if (checked) cls += " graded-wrong";
               }
               return `
                 <label class="${cls}">
-                  <input type="radio" name="exam-q-${qid}" value="${cIdx}" ${checked ? "checked" : ""} ${isGraded ? "disabled" : ""} data-exam-qcm="${qid}" />
-                  <span><strong>${letters[cIdx]}.</strong> ${formatInline(ch)}</span>
+                  <input type="radio" name="exam-q-${qid}" value="${origIdx}" ${checked ? "checked" : ""} ${isGraded ? "disabled" : ""} data-exam-qcm="${qid}" />
+                  <span><strong>${letters[dispIdx]}.</strong> ${formatInline(ch)}</span>
                 </label>
               `;
             }).join("")}

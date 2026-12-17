@@ -56,84 +56,90 @@ window.REVISION_DATA.exercises = {
         source: "Fiche_revision_Git.docx",
         title: "Audit 1 — Lire un conflit Git sur `regles.md`",
         code: "<<<<<<< HEAD\nStatut initial : En attente\n=======\nStatut initial : Confirmée\n>>>>>>> origin/main",
-        question: "Tu résous ce conflit pour SallesCampus (où une demande démarre « En attente »). Que doit contenir exactement la ligne finale du fichier avant de faire `git add regles.md` ?",
+        question: "Tu résous ce conflit pour SallesCampus (où une demande démarre « En attente »). Que doit contenir exactement le fichier avant de lancer `git add regles.md` ?",
         choices: [
-          "Uniquement `Statut initial : En attente` (en ayant supprimé les 3 lignes de marqueurs `<<<`, `===`, `>>>`)",
-          "Garder `<<<<<<< HEAD` et `Statut initial : En attente` pour que Git sache quelle branche a gagné",
-          "Laisser les deux lignes pour que Git choisisse lors du `git push`"
+          "Les lignes `<<<<<<< HEAD` et `Statut initial : En attente` pour indiquer à Git la branche conservée",
+          "Uniquement `Statut initial : En attente`, en ayant supprimé les trois marqueurs `<<<<<<<`, `=======` et `>>>>>>>`",
+          "Les deux lignes séparées par `=======` afin que `git commit` finalise l'arbitrage",
+          "Uniquement `Statut initial : Confirmée` suivi d'un `git restore --staged regles.md`"
         ],
-        answer: 0,
-        explanation: "Il faut TOUJOURS choisir/combiner le texte voulu (`Statut initial : En attente`) ET supprimer intégralement les marqueurs `<<<<<<<`, `=======`, `>>>>>>>`, puis faire `git add` et `git commit`."
+        answer: 1,
+        explanation: "Il faut conserver le contenu métier voulu (`Statut initial : En attente`) ET supprimer intégralement les marqueurs `<<<<<<<`, `=======`, `>>>>>>>`, puis exécuter `git add` et `git commit`."
       },
       {
         id: "ex-git-aud-2",
         source: "Fiche_revision_Git.docx",
-        title: "Audit 2 — Annuler un `git add` accidentel sans perdre son code",
+        title: "Audit 2 — Retirer un fichier de l'index sans perdre son travail local",
         code: "On branch feature/salles\nChanges to be committed:\n        modified:   config.env\n        modified:   app.js",
-        question: "Oups ! Tu as ajouté `config.env` dans l'index par erreur mais tu veux GARDER tes modifications locales dans `config.env` sur le disque. Quelle commande utiliser ?",
+        question: "Tu as indexé `config.env` par erreur mais tu veux GARDER tes modifications locales dans `config.env` sur le disque. Quelle commande utiliser ?",
         choices: [
-          "git restore --staged config.env",
           "git restore config.env",
-          "git reset --hard HEAD"
+          "git reset --hard HEAD",
+          "git restore --staged config.env",
+          "git rm --cached config.env"
         ],
-        answer: 0,
-        explanation: "`git restore --staged config.env` retire uniquement le fichier de l'index en préservant intact le fichier sur le disque. Attention : `git restore config.env` ou `git reset --hard HEAD` effaceraient tes modifications !"
+        answer: 2,
+        explanation: "`git restore --staged config.env` (ou `git reset HEAD -- config.env`) retire uniquement le fichier de l'index tout en conservant le travail sur le disque. `git restore config.env` ou `reset --hard` perdent les modifs ; `git rm --cached` préparerait son retrait du suivi Git."
       },
       {
         id: "ex-git-aud-3",
         source: "Fiche_revision_Git.docx",
         title: "Audit 3 — Lire un fichier présent dans DEUX zones de `git status`",
         code: "On branch feature/salles\nChanges to be committed:\n        modified:   README.md\nChanges not staged for commit:\n        modified:   README.md",
-        question: "Pourquoi `README.md` apparaît-il deux fois dans cette sortie, et comment voir ce qui entrera dans le prochain commit ?",
+        question: "Pourquoi `README.md` apparaît-il dans les deux sections, et quelle commande affiche exactement ce qui entrera dans le prochain commit ?",
         choices: [
-          "Il a été modifié, indexé avec `git add`, puis modifié une 2e fois ensuite. `git diff --staged` montre ce qui entrera dans le prochain commit.",
-          "C'est un bug de Git dû à un conflit sur GitHub. Il faut supprimer `README.md`.",
-          "Tout le contenu actuel du fichier entrera automatiquement dans le commit ; `git diff` montre le commit complet."
+          "Le fichier a été modifié deux fois avant `git add` ; `git diff` affiche ce qui entrera dans le commit",
+          "Le fichier est en conflit entre local et distant ; `git status -v` affiche ce qui entrera dans le commit",
+          "Le fichier a été indexé par `git add` puis remodifié ensuite ; `git diff --staged` affiche ce qui entrera dans le commit",
+          "Le fichier est indexé en entier ; `git log -1` affiche ce qui entrera dans le prochain commit"
         ],
-        answer: 0,
-        explanation: "C'est le cas emblématique `Salle A → B (add) → C` de la Fiche Git : `git diff --staged` montre `HEAD → index` (ce qui sera commité), et `git diff` montre `index → copie de travail`."
+        answer: 2,
+        explanation: "Cas `Salle A → B (add) → C` de la Fiche Git : `git diff --staged` compare `HEAD → index` (ce qui sera commité), tandis que `git diff` compare `index → copie de travail`."
       },
       {
         id: "ex-git-aud-4",
         source: "Partiel blanc S5 & Fiche Git",
         title: "Audit 4 — Revue de Pull Request générée par un agent IA",
         code: "PR #14 : feature/attribution -> main\n✓ Tests unitaires : 24/24 passed\n✓ Lint : 0 error\n⚠ Couverture : 76 % (seuil requis : 80 %)\nDiff : + ajout d'un champ 'caution_euro' dans Demande",
-        question: "Quel diagnostic complet poses-tu en tant que relecteur avant de cliquer sur Merge ?",
+        question: "Quel bilan rigoureux poses-tu en tant que relecteur avant d'approuver cette PR ?",
         choices: [
-          "Refuser la fusion en l'état : deux problèmes — couverture insuffisante (76 % < 80 %) ET ajout d'une caution hors périmètre.",
-          "Fusionner immédiatement car les 24 tests unitaires et le lint sont verts.",
-          "Fusionner puis créer un tag `v1.0` pour bloquer la caution."
+          "Approuver la fusion car les 24 tests unitaires et le lint passent sans erreur",
+          "Demander uniquement d'ajouter des tests pour dépasser 80 %, le champ `caution_euro` pouvant rester",
+          "Refuser la fusion en l'état : seuil de couverture non atteint (76 % < 80 %) ET champ `caution_euro` hors périmètre",
+          "Fusionner sur `main` puis ouvrir un commit correctif pour retirer `caution_euro`"
         ],
-        answer: 0,
-        explanation: "Deux réflexes de l'examen réunis : (1) 24/24 tests verts ne compensent pas un seuil de couverture non atteint (76 % < 80 %), et (2) on lit toujours le diff pour bloquer tout ajout hors périmètre."
+        answer: 2,
+        explanation: "Double défaut bloquant : (1) 76 % < seuil de 80 % malgré les 24 tests verts, et (2) `caution_euro` viole la règle de périmètre (« sans gérer de paiement »)."
       },
       {
         id: "ex-git-aud-5",
         source: "Fiche_revision_Git.docx",
         title: "Audit 5 — Mettre un brouillon de côté avant un `git pull`",
         code: "On branch main\nChanges not staged for commit:\n        modified:   notes.md\nUntracked files:\n        brouillon.txt",
-        question: "Tu dois récupérer les derniers commits avec `git pull`, mais tu ne veux pas commiter ton travail inachevé ni perdre le nouveau fichier non suivi `brouillon.txt`. Que fais-tu ?",
+        question: "Tu dois exécuter `git pull` sans commiter ton brouillon et sans perdre le fichier non suivi `brouillon.txt`. Quelle suite de commandes est sûre et complète ?",
         choices: [
+          "`git stash`, puis `git pull`, puis `git stash pop`",
           "`git stash push -u`, puis `git pull`, puis `git stash pop`",
-          "`git reset --hard HEAD`, puis `git pull`",
-          "`git rm brouillon.txt`, puis `git push`"
+          "`git restore .`, puis `git pull`, puis `git restore --staged .`",
+          "`git fetch origin`, puis `git reset --hard origin/main`"
         ],
-        answer: 0,
-        explanation: "`git stash push -u` sauvegarde à la fois les fichiers suivis modifiés ET les fichiers non suivis (`-u`), rend la copie propre pour `git pull`, puis `git stash pop` réapplique le travail."
+        answer: 1,
+        explanation: "Piège subtil entre `git stash` et `git stash push -u` ! Un simple `git stash` sans `-u` ne met PAS de côté le fichier non suivi (`untracked`) `brouillon.txt`. Il faut bien **`git stash push -u`** !"
       },
       {
         id: "ex-git-aud-6",
         source: "git_controle.odt & Fiche Git",
         title: "Audit 6 — Lire un fichier GitHub Actions YAML",
         code: "name: CI\non: [push, pull_request]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: pytest --cov=src --cov-fail-under=80",
-        question: "Que déclenche ce workflow, et que se passe-t-il si une PR tombe à 75 % de couverture sur une branche `main` protégée ?",
+        question: "Quand ce workflow s'exécute-t-il, et quel est l'effet d'une couverture à 75 % sur une PR vers `main` protégée ?",
         choices: [
-          "Il se lance à chaque `push` et `pull_request` (clé `on:`), échoue sous 80 %, et bloque la fusion de la PR sur `main`.",
-          "Il se lance uniquement avant chaque commit local comme un hook `pre-commit`.",
-          "Il s'exécute mais fusionne quand même la PR automatiquement."
+          "Il s'exécute localement avant chaque `git commit` et refuse le commit sous 80 %",
+          "Il s'exécute sur GitHub à chaque `push` et `pull_request`, échoue sous 80 %, et bloque la fusion de la PR",
+          "Il s'exécute uniquement après le merge sur `main` et envoie une alerte non bloquante",
+          "Il s'exécute sur `pull_request` uniquement, mais n'empêche pas la fusion si pytest passe"
         ],
-        answer: 0,
-        explanation: "Sur GitHub, `on:` indique les déclencheurs (`push`, `pull_request`). Un contrôle CI obligatoire en échec bloque la fusion si les règles de protection de branche sont activées."
+        answer: 1,
+        explanation: "La clé `on: [push, pull_request]` déclenche la CI sur GitHub ; `--cov-fail-under=80` fait échouer le job à 75 %, ce qui bloque le merge si ce contrôle est exigé par la protection de branche."
       }
     ]
   },
@@ -263,158 +269,158 @@ window.REVISION_DATA.exercises = {
       {
         id: "ex-uml-sym-1",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><polygon points="30,40 48,27 66,40 48,53" fill="currentColor" stroke="currentColor" stroke-width="2.2"/><line x1="66" y1="40" x2="155" y2="40" stroke="currentColor" stroke-width="2.2"/></svg>`,
-        question: "Quel est ce symbole (diagramme de classes) et quelle règle impose-t-il ?",
+        question: "Dans un diagramme de classes, que représente ce symbole et quelle règle impose-t-il ?",
         choices: [
-          "Composition (losange noir) : les parties encore rattachées disparaissent avec le tout",
-          "Agrégation (losange noir) : les parties survivent indépendamment du tout",
-          "Généralisation (héritage)",
-          "Décision conditionnelle"
+          "Agrégation : les parties survivent indépendamment si le tout est supprimé",
+          "Composition : les parties encore rattachées disparaissent si le tout est détruit",
+          "Généralisation : la classe à gauche hérite des attributs de celle de droite",
+          "Association bidirectionnelle imposant une multiplicité `1..*` côté losange"
         ],
-        answer: 0,
-        explanation: "Losange **noir** (plein) du côté du tout = **Composition** (lien fort : si le tout est supprimé, ses parties disparaissent avec lui)."
+        answer: 1,
+        explanation: "Losange **noir** (plein) côté tout = **Composition** (lien fort : les parties disparaissent avec le tout)."
       },
       {
         id: "ex-uml-sym-2",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><polygon points="30,40 48,27 66,40 48,53" fill="var(--bg-card)" stroke="currentColor" stroke-width="2.2"/><line x1="66" y1="40" x2="155" y2="40" stroke="currentColor" stroke-width="2.2"/></svg>`,
-        question: "Quel est ce symbole (diagramme de classes) ?",
+        question: "Dans un diagramme de classes, que représente ce symbole ?",
         choices: [
-          "Agrégation (losange blanc) : les parties peuvent exister indépendamment du tout",
-          "Composition (losange blanc) : les parties meurent avec le tout",
-          "Fusion d'activité",
-          "Inclusion de cas d'utilisation"
+          "Composition : les parties encore rattachées disparaissent avec le tout",
+          "Association simple : lien sans distinction entre tout et partie",
+          "Agrégation : les parties peuvent exister indépendamment du tout",
+          "Généralisation : la classe de droite est une super-classe de celle de gauche"
         ],
-        answer: 0,
-        explanation: "Losange **blanc** (vide) du côté du tout = **Agrégation** (ex: Équipe ◇── Joueur : les joueurs existent indépendamment de l'équipe)."
+        answer: 2,
+        explanation: "Losange **blanc** (vide) côté tout = **Agrégation** (ex: Équipe ◇── Joueur : les parties existent indépendamment)."
       },
       {
         id: "ex-uml-sym-3",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><line x1="25" y1="40" x2="128" y2="40" stroke="currentColor" stroke-width="2.2"/><polygon points="128,27 156,40 128,53" fill="var(--bg-card)" stroke="currentColor" stroke-width="2.2"/></svg>`,
-        question: "Quel est ce symbole et vers quelle classe pointe le triangle ?",
+        question: "Dans un diagramme de classes, que représente cette flèche et vers où pointe-t-elle ?",
         choices: [
-          "Généralisation (héritage) — le triangle vide pointe vers la classe générale (mère)",
-          "Appel synchrone — pointe vers le serveur",
-          "Association simple — pointe vers la sous-classe",
-          "Extension — pointe vers le cas optionnel"
+          "Généralisation (héritage) : le triangle vide pointe vers la sous-classe spécialisée",
+          "Association navigable : le triangle vide pointe vers la classe cible appelée",
+          "Généralisation (héritage) : le triangle vide pointe vers la classe générale (mère)",
+          "Composition : le triangle vide pointe vers la classe qui contient les parties"
         ],
-        answer: 0,
-        explanation: "**Généralisation (héritage)** : le triangle vide pointe vers la classe générale (`Roman ──▷ Livre` : un roman est un livre)."
+        answer: 2,
+        explanation: "**Généralisation (héritage)** : le triangle vide pointe toujours vers la **classe générale** (`Roman ──▷ Livre`)."
       },
       {
         id: "ex-uml-sym-4",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><line x1="24" y1="40" x2="78" y2="40" stroke="currentColor" stroke-width="2.2"/><rect x="80" y="12" width="9" height="56" fill="currentColor"/><line x1="89" y1="24" x2="155" y2="24" stroke="currentColor" stroke-width="2.2"/><line x1="89" y1="56" x2="155" y2="56" stroke="currentColor" stroke-width="2.2"/></svg>`,
-        question: "Dans un diagramme d'activité, que signifie ce symbole (1 entrée, 2 sorties) ?",
+        question: "Dans un diagramme d'activité, quel est le rôle exact de ce nœud (1 entrée, 2 sorties) ?",
         choices: [
-          "Fourche (Fork) : logique ET — lance plusieurs branches EN PARALLÈLE",
-          "Décision : logique OU — choisit une seule branche selon une garde",
-          "Synchronisation (Join) : attend toutes les branches",
-          "Fusion : rassemble des chemins alternatifs"
+          "Décision (OU) : choisit une seule des deux sorties selon une garde",
+          "Synchronisation / Join (ET) : attend la fin des deux branches entrantes",
+          "Fourche / Fork (ET) : lance les deux branches en parallèle",
+          "Fusion (OU) : réunit deux chemins alternatifs sans les synchroniser"
         ],
-        answer: 0,
-        explanation: "Barre noire épaisse avec 1 entrée → plusieurs sorties = **Fork (ET)** : exécution parallèle de toutes les branches."
+        answer: 2,
+        explanation: "Barre noire épaisse avec 1 entrée → plusieurs sorties = **Fork (ET)** : exécution parallèle."
       },
       {
         id: "ex-uml-sym-5",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><line x1="25" y1="22" x2="70" y2="40" stroke="currentColor" stroke-width="2.2"/><line x1="25" y1="58" x2="70" y2="40" stroke="currentColor" stroke-width="2.2"/><polygon points="90,20 110,40 90,60 70,40" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="110" y1="40" x2="156" y2="40" stroke="currentColor" stroke-width="2.2"/></svg>`,
-        question: "Dans un diagramme d'activité, que fait ce losange (2 entrées, 1 sortie) ?",
+        question: "Dans un diagramme d'activité, que fait ce nœud (2 entrées, 1 sortie) ?",
         choices: [
-          "Fusion (OU) : rassemble des chemins alternatifs, un seul suffit pour continuer",
-          "Décision (OU) : effectue un nouveau test conditionnel",
-          "Synchronisation (Join, ET) : attend l'arrivée de toutes les branches",
-          "Couloir de responsabilités"
+          "Décision (OU) : évalue une condition booléenne avant de continuer",
+          "Fusion (OU) : rassemble des chemins alternatifs, une seule entrée suffit",
+          "Synchronisation / Join (ET) : attend que les deux branches soient arrivées",
+          "Fourche / Fork (ET) : dédouble le flux vers les deux branches"
         ],
-        answer: 0,
-        explanation: "Losange avec plusieurs entrées et 1 sortie = **Fusion (OU)** : aucun test effectué, une seule branche entrante suffit."
+        answer: 1,
+        explanation: "Losange avec plusieurs entrées et 1 sortie = **Fusion (OU)** : aucun test effectué, une seule branche suffit pour poursuivre."
       },
       {
         id: "ex-uml-sym-6",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><line x1="24" y1="40" x2="144" y2="40" stroke="currentColor" stroke-width="2.4"/><polyline points="128,28 148,40 128,52" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>`,
-        question: "Dans un diagramme de séquence, que représente cette flèche (trait plein, pointe OUVERTE) ?",
+        question: "Dans un diagramme de séquence, que représente exactement cette flèche ?",
         choices: [
-          "Message asynchrone : l'émetteur peut continuer sans attendre",
-          "Appel synchrone : l'appelant attend la fin de l'appel",
-          "Message de retour / réponse",
-          "Auto-appel bloquant"
+          "Appel synchrone : l'appelant se bloque jusqu'à la fin de l'exécution",
+          "Message de retour : renvoie la réponse d'un appel précédent",
+          "Message asynchrone : l'émetteur peut continuer sans attendre de réponse",
+          "Appel réflexif : un participant s'appelle lui-même sur sa ligne de vie"
         ],
-        answer: 0,
-        explanation: "Trait plein + **pointe ouverte** = message **asynchrone** (non bloquant). Pointe pleine = synchrone ; pointillés = retour."
+        answer: 2,
+        explanation: "Trait plein + **pointe ouverte** = message **asynchrone**. (Pointe pleine = synchrone ; pointillés = retour)."
       },
       {
         id: "ex-uml-sym-7",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><line x1="154" y1="40" x2="32" y2="40" stroke="currentColor" stroke-width="2.2" stroke-dasharray="7 5"/><polyline points="46,29 28,40 46,51" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>`,
-        question: "Dans un diagramme de séquence, que signifie cette flèche en pointillés vers l'appelant ?",
+        question: "Dans un diagramme de séquence, que signifie cette flèche vers l'appelant ?",
         choices: [
-          "Retour (résultat ou réponse à un appel précédent)",
-          "Nouvel appel synchrone",
-          "Destruction de la ligne de vie",
-          "Message asynchrone"
+          "Un message asynchrone envoyé en sens inverse par le serveur",
+          "Un nouvel appel synchrone initié par le participant de droite",
+          "Un retour renvoyant le résultat ou la réponse d'un appel précédent",
+          "Une dépendance `«include»` entre deux lignes de vie"
         ],
-        answer: 0,
+        answer: 2,
         explanation: "Flèche en **pointillés** vers l'appelant = **Retour** (résultat/réponse, et non nouvel appel)."
       },
       {
         id: "ex-uml-sym-8",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><rect x="26" y="14" width="128" height="52" fill="none" stroke="currentColor" stroke-width="2"/><line x1="26" y1="38" x2="154" y2="38" stroke="currentColor" stroke-width="1.5"/><text x="90" y="31" text-anchor="middle" font-size="13" text-decoration="underline" font-weight="700" fill="currentColor">d12 : Demande</text><text x="90" y="57" text-anchor="middle" font-size="11.5" fill="currentColor">statut = "En attente"</text></svg>`,
-        question: "Que représente exactement cette boîte au nom souligné avec une valeur concrète ?",
+        question: "À quel élément UML correspond précisément cette boîte ?",
         choices: [
+          "Une classe du diagramme de classes avec un attribut initialisé par défaut",
           "Un objet (instance concrète) dans un diagramme d'objets",
-          "Une classe générale dans un diagramme de classes",
-          "Un état dans un diagramme d'états-transitions",
-          "Une action d'un diagramme d'activité"
+          "Un état composite dans un diagramme d'états-transitions",
+          "Un participant (lifeline) en haut d'un diagramme de séquence"
         ],
-        answer: 0,
-        explanation: "Nom **souligné** (`instance : Classe`) + **valeur concrète** (`statut = \"En attente\"`) ⇒ **Objet** dans un diagramme d'objets !"
+        answer: 1,
+        explanation: "Nom **souligné** (`instance : Classe`) + **valeur concrète** (`statut = \"En attente\"`) ⇒ **Objet** dans un diagramme d'objets."
       },
       {
         id: "ex-uml-sym-9",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><circle cx="90" cy="40" r="18" fill="none" stroke="currentColor" stroke-width="2.4"/><line x1="77" y1="27" x2="103" y2="53" stroke="currentColor" stroke-width="2.4"/><line x1="103" y1="27" x2="77" y2="53" stroke="currentColor" stroke-width="2.4"/></svg>`,
-        question: "Dans un diagramme d'activité, que signifie ce cercle barré d'une croix (⊗) ?",
+        question: "Dans un diagramme d'activité, que signifie ce symbole (⊗) ?",
         choices: [
-          "Fin de flux : termine uniquement la branche qui l'atteint (sans arrêter toute l'activité)",
-          "Fin de toute l'activité (identique au disque noir cerclé)",
-          "Point de départ de l'activité",
-          "Erreur fatale du système"
+          "Nœud final d'activité : arrête immédiatement toute l'activité entière",
+          "Nœud final de flux : termine uniquement la branche qui l'atteint",
+          "Nœud d'annulation : annule toutes les actions déjà exécutées avant lui",
+          "Nœud initial alternatif : point de départ secondaire d'un couloir"
         ],
-        answer: 0,
-        explanation: "Le cercle avec une croix termine **seulement le flux** qui l'atteint, contrairement au disque noir cerclé (◉) qui arrête l'activité entière."
+        answer: 1,
+        explanation: "Cercle barré d'une croix = **fin de flux** (termine seulement ce flux, sans stopper les autres branches actives, contrairement au disque noir cerclé ◉)."
       },
       {
         id: "ex-uml-sym-10",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><text x="90" y="28" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">«extend»</text><line x1="28" y1="45" x2="146" y2="45" stroke="currentColor" stroke-width="2.2" stroke-dasharray="6 4"/><polyline points="134,36 150,45 134,54" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>`,
-        question: "Dans un diagramme de cas d'utilisation, de quel cas vers quel cas va cette flèche `«extend»` ?",
+        question: "Dans un diagramme de cas d'utilisation, comment lire le sens exact de cette flèche ?",
         choices: [
-          "Du comportement supplémentaire (optionnel) VERS le cas de base (qui peut fonctionner seul)",
-          "Du cas de base VERS le comportement obligatoire qu'il inclut",
-          "D'un acteur secondaire vers l'acteur principal",
-          "Indifféremment dans les deux sens"
+          "Du cas de base vers le comportement optionnel qui le complète",
+          "Du cas de base vers le comportement obligatoire qu'il inclut",
+          "Du comportement supplémentaire (optionnel) vers le cas de base",
+          "Du comportement obligatoire vers le cas de base qui peut fonctionner seul"
         ],
-        answer: 0,
-        explanation: "Ne pas inverser ! **`«extend»` : Extension ──► Base**. (Alors que `«include»` : Base ──► Inclus)."
+        answer: 2,
+        explanation: "**`«extend»` : Extension (optionnelle) ──► Cas de base** (qui peut fonctionner seul). Ne pas confondre avec `«include»` (Base ──► Inclus)."
       },
       {
         id: "ex-uml-sym-11",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><rect x="34" y="34" width="84" height="32" rx="10" fill="none" stroke="currentColor" stroke-width="2.2"/><text x="76" y="54" text-anchor="middle" font-size="12" fill="currentColor">Tonte</text><path d="M 96 34 L 96 14 L 146 14 L 146 50 L 122 50" fill="none" stroke="currentColor" stroke-width="2.2"/><polyline points="130,44 119,50 130,56" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>`,
-        question: "Dans un diagramme d'états-transitions, que représente cette flèche qui revient sur le même état ?",
+        question: "Dans un diagramme d'états-transitions, comment interpréter cette flèche ?",
         choices: [
-          "Une transition sur soi : un événement déclenche une action sans changer l'état de l'objet",
-          "Un fragment alternatif `alt`",
-          "Un état final de repos",
-          "Un fork parallèle"
+          "Un auto-appel synchrone exécuté sur la ligne de vie d'un participant",
+          "Une transition sur soi : un événement déclenche une action sans changer d'état",
+          "Un état final bloquant empêchant toute sortie vers un autre état",
+          "Une garde cyclique obligeant l'objet à revenir à l'état initial"
         ],
-        answer: 0,
-        explanation: "Une **transition sur soi** exécute un effet (ex: `/ Changer de direction` devant un obstacle) tout en laissant l'objet dans le même état."
+        answer: 1,
+        explanation: "Une **transition sur soi** déclenche un effet (ex: changer de direction devant un obstacle) tout en maintenant l'objet dans le même état."
       },
       {
         id: "ex-uml-sym-12",
         svg: `<svg viewBox="0 0 180 80" class="sym-svg" style="height:92px"><rect x="24" y="10" width="132" height="60" fill="none" stroke="currentColor" stroke-width="2"/><polygon points="24,10 60,10 60,26 50,32 24,32" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/><text x="41" y="24" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">alt</text><line x1="24" y1="44" x2="156" y2="44" stroke="currentColor" stroke-width="1.8" stroke-dasharray="5 4"/></svg>`,
-        question: "À quoi sert ce cadre `alt` dans un diagramme de séquence ?",
+        question: "Dans un diagramme de séquence, à quoi sert exactement ce cadre ?",
         choices: [
-          "Découper l'interaction en scénarios alternatifs exclusifs selon des gardes [condition]",
-          "Lancer deux participants en parallèle",
-          "Délimiter la frontière du système (acteurs dehors, cas dedans)",
-          "Indiquer la durée exacte d'exécution en millisecondes"
+          "Exécuter simultanément deux groupes de messages en parallèle",
+          "Répéter en boucle un groupe de messages tant qu'une condition est vraie",
+          "Séparer des scénarios alternatifs exclusifs selon des gardes `[condition]`",
+          "Regrouper des actions par rôle comme les couloirs d'un diagramme d'activité"
         ],
-        answer: 0,
-        explanation: "Le fragment combiné **`alt`** sépare des branches alternatives mutuellement exclusives (ex: `[Données ok]` vs `[Erreur données]`)."
+        answer: 2,
+        explanation: "Le fragment combiné **`alt`** découpe l'interaction en **alternatives mutuellement exclusives** guidées par des gardes `[condition]`."
       }
     ],
 
@@ -506,11 +512,12 @@ window.REVISION_DATA.exercises = {
         </svg>`,
         question: "Quelle est l'erreur UML exacte sur ce schéma et comment la corriger ?",
         choices: [
-          "La barre noire (Fork = ET parallèle) lance les deux branches en même temps : il faut la remplacer par un **losange de décision (OU)**.",
-          "Il faut inverser les rectangles arrondis en ellipses.",
-          "Le disque noir du haut devrait être en bas."
+          "Les gardes `[valide]` et `[invalide]` ne doivent pas être entre crochets sur un diagramme d'activité",
+          "La barre noire (Fork = ET parallèle) exécute les deux actions simultanément : il faut la remplacer par un losange de décision (OU)",
+          "Il manque une seconde barre noire de synchronisation (Join) juste après Débiter et Rejeter",
+          "La barre noire est un Join mal orienté qui devrait se trouver au-dessus de `Vérifier la carte`"
         ],
-        answer: 0,
+        answer: 1,
         explanation: "Même erreur que dans SallesCampus C2 ! Une barre noire = **Fork (parallélisme ET)**. Pour un choix exclusif `[valide]` OU `[invalide]`, il faut obligatoirement un **losange de décision**."
       },
       {
@@ -535,11 +542,12 @@ window.REVISION_DATA.exercises = {
         </svg>`,
         question: "Ce schéma cumule DEUX erreurs classiques en Cas d'utilisation. Lesquelles ?",
         choices: [
-          "1) L'acteur `Lecteur` est dessiné À L'INTÉRIEUR du rectangle système (il doit être dehors) ; 2) La flèche `«extend»` est à l'envers (elle doit pointer de `Prendre sac` VERS `Emprunter`).",
-          "1) Les cas doivent être en losanges ; 2) Il manque un point noir de départ.",
-          "Aucune erreur, le diagramme est parfaitement conforme."
+          "L'acteur `Lecteur` doit être relié aussi à `Prendre sac` ; et la flèche doit être renommée `«include»`",
+          "L'acteur `Lecteur` doit rester à l'extérieur du rectangle système ; et la flèche `«extend»` est inversée (`Prendre sac` → `Emprunter`)",
+          "Le trait `Lecteur — Emprunter` doit être en pointillés ; et `Prendre sac` doit sortir du rectangle",
+          "La frontière du système ne doit entourer que `Emprunter` ; et `«extend»` doit être en trait plein"
         ],
-        answer: 0,
+        answer: 1,
         explanation: "Double piège classique ! Les acteurs restent toujours **hors** de la frontière du système, et `«extend»` pointe toujours de l'extension (`Prendre sac`) **vers le cas de base** (`Emprunter`)."
       },
       {
@@ -563,11 +571,12 @@ window.REVISION_DATA.exercises = {
         </svg>`,
         question: "Quelle erreur de symbole contredit la règle métier énoncée ?",
         choices: [
-          "Le losange est BLANC (agrégation = les lignes survivent indépendamment) au lieu d'être NOIR (**composition** = les lignes disparaissent avec la commande).",
-          "Il faut remplacer le losange par un triangle vide (héritage).",
-          "La multiplicité `1..*` doit être supprimée."
+          "Le losange blanc doit être déplacé du côté de `LigneCommande` plutôt que du côté de `Commande`",
+          "Les multiplicités `1` et `1..*` sont inversées entre `Commande` et `LigneCommande`",
+          "Le losange est blanc (agrégation = parties indépendantes) au lieu d'être noir (composition = les lignes disparaissent avec la commande)",
+          "La relation doit être remplacée par un triangle vide (généralisation) pointant vers `Commande`"
         ],
-        answer: 0,
+        answer: 2,
         explanation: "Lorsque le cycle de vie des parties dépend du tout (elles disparaissent avec lui), il faut un **losange noir (composition)**, pas un losange blanc (agrégation)."
       },
       {
@@ -588,11 +597,12 @@ window.REVISION_DATA.exercises = {
         </svg>`,
         question: "Quelles sont les DEUX erreurs présentes dans ce diagramme d'états ?",
         choices: [
-          "1) Le point noir initial pointe vers la mauvaise boîte (il doit pointer vers `Disponible`) ; 2) `Prêter le livre` est une ACTION (verbe), l'état doit s'appeler **`En prêt`**.",
-          "1) Il manque une barre noire Fork ; 2) `Disponible` devrait être souligné.",
-          "Il n'y a qu'une seule erreur : `emprunt` devrait être entre crochets."
+          "La transition `emprunt` devrait être entre crochets `[emprunt]` ; et il manque un disque cerclé final après `Disponible`",
+          "Le point noir initial pointe vers le mauvais état (il doit pointer vers `Disponible`) ; et `Prêter le livre` est une action (l'état doit être `En prêt`)",
+          "`Disponible` est une action à renommer en verbe ; et la flèche `emprunt` doit être en pointillés",
+          "Le point noir doit partir de `Disponible` ; et `emprunt` doit revenir en transition sur soi"
         ],
-        answer: 0,
+        answer: 1,
         explanation: "Deux pièges tirés directement de l'Aide-mémoire PDF et de SallesCampus C3 : le point noir doit pointer vers le 1er état (`Disponible`), et un état est une situation durable (`En prêt`, pas le verbe `Prêter`)."
       },
       {
@@ -616,11 +626,12 @@ window.REVISION_DATA.exercises = {
         </svg>`,
         question: "Quel défaut de notation UML apparaît sur la flèche `résultat : OK` ?",
         choices: [
-          "Elle est dessinée en trait plein + pointe pleine (comme un nouvel appel synchrone) alors qu'un **retour** doit être une **flèche en pointillés**.",
-          "La flèche `résultat : OK` devrait être au-dessus de `verifier()`.",
-          "Il manque une barre d'activation sur un troisième serveur."
+          "Elle devrait être un message asynchrone (trait plein, pointe ouverte) orienté de gauche à droite",
+          "Elle est dessinée en trait plein + pointe pleine (appel synchrone) alors qu'un retour doit être en pointillés",
+          "Elle devrait se situer à l'intérieur d'un fragment `alt` même s'il n'y a qu'un seul scénario",
+          "Elle devrait partir du bas de la ligne de vie, en dehors du rectangle d'activation du Serveur"
         ],
-        answer: 0,
+        answer: 1,
         explanation: "Aide-mémoire PDF : « Retour = Flèche en **pointillés** vers l'appelant : résultat ou réponse, et non nouvel appel. »"
       }
     ],
@@ -630,79 +641,85 @@ window.REVISION_DATA.exercises = {
         id: "ex-uml-dec-1",
         badge: "Transition d'état",
         expression: "retour [réservation en attente] / notifier le lecteur",
-        question: "Dans cette transition officielle de l'aide-mémoire, identifie le triplet `(Événement ; Garde ; Effet/Action)` :",
+        question: "Dans cette transition officielle de l'aide-mémoire, quel est le bon triplet `(Événement ; Garde ; Effet)` ?",
         choices: [
-          "Événement = `retour` · Garde = `[réservation en attente]` · Action = `notifier le lecteur`",
-          "Événement = `notifier le lecteur` · Garde = `retour` · Action = `réservation en attente`",
-          "Événement = `[réservation en attente]` · Garde = `retour` · Action = `notifier le lecteur`"
+          "Événement = `[réservation en attente]` · Garde = `retour` · Effet = `notifier le lecteur`",
+          "Événement = `retour` · Garde = `[réservation en attente]` · Effet = `notifier le lecteur`",
+          "Événement = `notifier le lecteur` · Garde = `[réservation en attente]` · Effet = `retour`",
+          "Événement = `retour` · Garde = `notifier le lecteur` · Effet = `[réservation en attente]`"
         ],
-        answer: 0,
+        answer: 1,
         explanation: "Règle invariable : `événement [garde] / action`."
       },
       {
         id: "ex-uml-dec-2",
         badge: "Transition d'état",
         expression: "bouton Marche [batterie > seuil minimum] / démarrer le moteur",
-        question: "Que se passe-t-il si l'utilisateur appuie sur `bouton Marche` alors que la batterie est SOUS le seuil minimum ?",
+        question: "Que se passe-t-il si l'on appuie sur `bouton Marche` alors que la batterie est inférieure ou égale au seuil minimum ?",
         choices: [
-          "La garde est fausse : la transition n'est PAS franchie et le moteur ne démarre pas.",
-          "Le moteur démarre quand même car l'événement a eu lieu.",
-          "L'objet passe automatiquement à l'état final."
+          "Le moteur démarre puis s'arrête aussitôt dès que la garde est évaluée",
+          "La transition est franchie mais l'action `/ démarrer le moteur` est ignorée",
+          "La garde est fausse : la transition n'est pas franchie et le moteur ne démarre pas",
+          "L'objet passe en transition sur soi tout en exécutant `/ démarrer le moteur`"
         ],
-        answer: 0,
-        explanation: "Une **garde** entre crochets doit obligatoirement être **vraie** au moment de l'événement pour que la transition se déclenche et exécute l'action."
+        answer: 2,
+        explanation: "La **garde** entre crochets doit être vraie au moment où l'événement survient ; sinon la transition ne se déclenche pas et l'action n'est pas exécutée."
       },
       {
         id: "ex-uml-dec-3",
         badge: "Transition d'état (Robot tondeuse)",
         expression: "Détection Obstacle / Changer de direction (flèche revenant sur Tonte aléatoire)",
-        question: "Que signifie l'absence de garde `[...]` et le retour sur le même état ?",
+        question: "Comment interpréter correctement l'absence de garde `[...]` et le retour vers le même état ?",
         choices: [
-          "Dès qu'un obstacle est détecté (sans condition supplémentaire), le robot change de direction et RESTE en `Tonte aléatoire`.",
-          "Le robot s'arrête définitivement dès qu'il rencontre un obstacle.",
-          "La transition est invalide sans garde."
+          "La transition est incomplète en UML car toute transition sur soi exige une garde",
+          "L'événement déclenche le changement de direction sans condition, et le robot reste dans `Tonte aléatoire`",
+          "L'événement fait sortir le robot de `Tonte aléatoire` puis redémarre le cycle depuis le point noir initial",
+          "`Changer de direction` devient un nouvel état intermédiaire temporaire"
         ],
-        answer: 0,
-        explanation: "La garde est facultative : sans garde, la transition se franchit dès que l'événement survient. Comme c'est une transition sur soi, l'état reste `Tonte aléatoire`."
+        answer: 1,
+        explanation: "La garde est facultative ; sans garde, la transition se franchit dès que l'événement survient. Étant une transition sur soi, l'objet reste dans `Tonte aléatoire`."
       },
       {
         id: "ex-uml-dec-4",
         badge: "Multiplicité (Classes)",
         expression: "Bibliothèque  1 ────────── 1..*  Livre",
-        question: "Comment lire correctement cette association dans les DEUX sens ?",
+        question: "Quelle traduction en français lit ces multiplicités dans le BON sens ?",
         choices: [
-          "Une Bibliothèque contient **au moins 1** Livre (`1..*`) ; chaque Livre appartient à **exactement 1** Bibliothèque (`1`).",
-          "Une Bibliothèque contient exactement 1 Livre ; chaque Livre appartient à plusieurs Bibliothèques.",
-          "Une Bibliothèque peut être vide (0 livre)."
+          "Une Bibliothèque contient exactement 1 Livre ; un Livre appartient à 1 ou plusieurs Bibliothèques",
+          "Une Bibliothèque contient 0 ou plusieurs Livres ; un Livre appartient à exactement 1 Bibliothèque",
+          "Une Bibliothèque contient au moins 1 Livre (`1..*`) ; chaque Livre appartient à exactement 1 Bibliothèque (`1`)",
+          "Chaque Bibliothèque possède 1 Livre au démarrage et au moins 1 ensuite"
         ],
-        answer: 0,
-        explanation: "Astuce infaillible : pars de **1** objet d'un côté, et lis la multiplicité écrite **à l'autre bout** ! 1 Bibliothèque → `1..*` Livre ; 1 Livre → `1` Bibliothèque."
+        answer: 2,
+        explanation: "Pour **1** objet d'un côté, on lit le nombre écrit **à l'autre bout** : 1 `Bibliothèque` → `1..*` `Livre` ; 1 `Livre` → `1` `Bibliothèque`."
       },
       {
         id: "ex-uml-dec-5",
         badge: "Multiplicité (Classes)",
         expression: "Étudiant  0..1 ────────── 0..1  BadgeAcces",
-        question: "Quelle situation réelle décrit cette association `0..1 — 0..1` ?",
+        question: "Quelle règle métier décrit exactement cette association `0..1 — 0..1` ?",
         choices: [
-          "Un étudiant a **zéro ou un** badge d'accès ; un badge d'accès est attribué à **zéro ou un** étudiant.",
-          "Chaque étudiant possède obligatoirement exactement un badge.",
-          "Un étudiant peut posséder plusieurs badges."
+          "Chaque étudiant possède obligatoirement 1 badge ; un badge peut être non attribué",
+          "Un étudiant a zéro ou un badge ; un badge d'accès est attribué à zéro ou un étudiant",
+          "Un étudiant peut détenir plusieurs badges ; un badge appartient au plus à un étudiant",
+          "Un étudiant a exactement 1 badge dès lors que le badge est créé"
         ],
-        answer: 0,
-        explanation: "`0..1` signifie « zéro ou un » (optionnel, au maximum un)."
+        answer: 1,
+        explanation: "`0..1` de chaque côté signifie « zéro ou un » (optionnel, au maximum un dans chaque sens)."
       },
       {
         id: "ex-uml-dec-6",
         badge: "Multiplicité (Classes)",
         expression: "Salle  1 ────────── 0..*  Demande",
-        question: "Peut-il exister une `Salle` qui n'a encore fait l'objet d'aucune `Demande` ? Et une `Demande` sans `Salle` ?",
+        question: "Qu'autorise ou interdit cette association dans le modèle ?",
         choices: [
-          "Oui pour la Salle (`0..*` autorise 0 demande) ; Non pour la Demande (`1` impose exactement une salle).",
-          "Non pour les deux : toute salle doit avoir au moins une demande.",
-          "Oui pour les deux : une demande peut ne concerner aucune salle."
+          "Une `Demande` peut exister sans `Salle` (`0..*`) ; une `Salle` doit avoir au moins 1 `Demande` (`1`)",
+          "Une `Salle` peut n'avoir aucune `Demande` (`0..*`) ; une `Demande` porte obligatoirement sur exactement 1 `Salle` (`1`)",
+          "Une `Salle` et une `Demande` doivent obligatoirement être créées en même temps (`1` et `0..*`)",
+          "Une `Demande` peut porter simultanément sur plusieurs `Salles` (`0..*`)"
         ],
-        answer: 0,
-        explanation: "1 `Salle` → `0..*` `Demande` (0 est autorisé). 1 `Demande` → `1` `Salle` (exactement 1 salle obligatoire)."
+        answer: 1,
+        explanation: "Lire à l'autre bout : 1 `Salle` → `0..*` `Demande` (0 autorisé) ; 1 `Demande` → `1` `Salle` (exactement 1 salle obligatoire)."
       }
     ]
   }

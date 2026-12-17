@@ -1,4 +1,5 @@
 // Banque complète de 109 QCM couvrant TOUS les fichiers du dossier de révision
+// Distracteurs calibrés pour l'examen (proches, plausibles, longueurs homogènes) + ordre des choix mélangé dynamiquement dans app.js
 window.REVISION_DATA = window.REVISION_DATA || {};
 
 window.REVISION_DATA.sourceFiles = [
@@ -24,9 +25,9 @@ window.REVISION_DATA.qcm = [
     context: "Sortie 1 — Extrait de git status",
     code: "On branch feature/salles\nChanges to be committed:\n        modified:   docs/regles.md\nChanges not staged for commit:\n        modified:   README.md",
     question: "Sur quelle branche travaille-t-on ?",
-    choices: ["main", "feature/salles", "docs/regles.md"],
+    choices: ["main", "feature/salles", "origin/feature", "docs/regles.md"],
     answer: [1],
-    explanation: "La première ligne de `git status` indique toujours la branche courante : `On branch feature/salles`. `docs/regles.md` est un fichier modifié, pas une branche."
+    explanation: "La première ligne de `git status` indique toujours la branche locale courante : `On branch feature/salles`."
   },
   {
     id: "s5-q2",
@@ -36,9 +37,14 @@ window.REVISION_DATA.qcm = [
     context: "Sortie 1 — Extrait de git status",
     code: "On branch feature/salles\nChanges to be committed:\n        modified:   docs/regles.md\nChanges not staged for commit:\n        modified:   README.md",
     question: "Sans autre commande, quelle modification entrera dans le prochain commit ?",
-    choices: ["Celle du README", "Les deux", "Celle de docs/regles.md"],
+    choices: [
+      "Uniquement celle de README.md",
+      "Les deux fichiers modifiés ensemble",
+      "Uniquement celle de docs/regles.md",
+      "Aucune tant qu'un git push n'a pas été lancé"
+    ],
     answer: [2],
-    explanation: "Seuls les fichiers dans la section `Changes to be committed` (l'index / zone de transit) entrent dans le prochain commit. `README.md` est dans la copie de travail (`not staged`), donc non inclus."
+    explanation: "Seuls les fichiers dans `Changes to be committed` (l'index) entrent dans le prochain commit. `README.md` reste en `not staged` (copie de travail)."
   },
   {
     id: "s5-q3",
@@ -48,9 +54,14 @@ window.REVISION_DATA.qcm = [
     context: "Sortie 1 — Extrait de git status",
     code: "On branch feature/salles\nChanges to be committed:\n        modified:   docs/regles.md\nChanges not staged for commit:\n        modified:   README.md",
     question: "Que ferait `git add README.md` dans cette situation ?",
-    choices: ["Préparer sa modification", "Créer un commit", "Publier le fichier"],
+    choices: [
+      "Ajouter la modification de README.md à l'index pour le prochain commit",
+      "Enregistrer immédiatement README.md dans un nouveau commit local",
+      "Fusionner README.md avec docs/regles.md dans l'historique",
+      "Envoyer la modification de README.md sur la branche distante"
+    ],
     answer: [0],
-    explanation: "`git add` ajoute les modifications du fichier à l'index (zone de transit) pour les préparer au prochain commit. Il ne crée pas de commit (`git commit`) et ne publie rien (`git push`)."
+    explanation: "`git add` prépare la modification dans l'index (zone de transit). Il ne crée pas de commit (`git commit`) et ne publie rien (`git push`)."
   },
   {
     id: "s5-q4",
@@ -59,76 +70,84 @@ window.REVISION_DATA.qcm = [
     source: "Partiel blanc S5",
     context: "Sortie 2 — Extrait de git diff",
     code: "--- a/docs/demande.md\n+++ b/docs/demande.md\n@@ -1 +1 @@\n-Statut initial : Confirmée\n+Statut initial : En attente",
-    question: "Que signifie le signe `+` devant la dernière ligne ?",
-    choices: ["Ligne supprimée", "Ligne ajoutée", "Ligne déjà publiée"],
+    question: "Que signifie le signe `+` devant la dernière ligne dans ce `git diff` ?",
+    choices: [
+      "Une ligne supprimée par rapport à la version précédente",
+      "Une ligne ajoutée dans la nouvelle version du fichier",
+      "Une ligne conservée sans modification entre les deux versions",
+      "Une ligne déjà poussée et verrouillée sur origin/main"
+    ],
     answer: [1],
-    explanation: "Dans `git diff`, une ligne préfixée par `-` a été supprimée (ancienne version `a/`) et une ligne préfixée par `+` a été ajoutée (nouvelle version `b/`)."
+    explanation: "Dans `git diff`, `-` désigne une ligne supprimée (ancienne version `a/`) et `+` une ligne ajoutée (nouvelle version `b/`)."
   },
   {
     id: "s5-q5",
     theme: "git",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Quelle commande envoie les commits locaux vers le dépôt distant ?",
-    choices: ["git pull", "git add", "git push"],
+    question: "Quelle commande envoie les commits de la branche locale vers le dépôt distant ?",
+    choices: ["git pull", "git fetch", "git push", "git commit --remote"],
     answer: [2],
-    explanation: "`git push` envoie les commits locaux vers le dépôt distant (`origin`). `git pull` fait l'inverse (récupère + intègre), et `git add` prépare localement dans l'index."
+    explanation: "`git push` publie les commits locaux vers `origin`. `git fetch` et `git pull` vont dans le sens inverse (distant → local)."
   },
   {
     id: "s5-q6",
     theme: "git",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Quel outil Git met un brouillon de côté sans créer de commit sur la branche ?",
-    choices: ["git stash", "git log", "git diff"],
+    question: "Quelle commande Git met temporairement un brouillon local de côté sans créer de commit sur la branche ?",
+    choices: ["git stash", "git restore", "git reset --soft", "git branch -t"],
     answer: [0],
-    explanation: "`git stash` (ou `git stash push -u` pour inclure les fichiers non suivis) met de côté les modifications locales non commitées afin de nettoyer la copie de travail."
+    explanation: "`git stash` met de côté les modifications non commitées (récupérables via `git stash pop`). `git restore` les annulerait sans sauvegarde."
   },
   {
     id: "s5-q7",
     theme: "git",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Une PR de l’agent ajoute une caution hors périmètre. Les tests passent. Que faire ?",
+    question: "Une Pull Request ajoute une gestion de caution hors périmètre. Tous les tests automatisés passent. Que faire ?",
     choices: [
-      "Fusionner : la CI suffit",
-      "Demander de retirer la caution avant fusion",
-      "Créer une release pour valider le besoin"
+      "Fusionner la PR puis ouvrir une issue pour discuter de la caution",
+      "Demander de retirer la caution avant toute fusion dans main",
+      "Fusionner car la CI verte valide la conformité fonctionnelle",
+      "Créer un tag de release pour isoler cette fonctionnalité"
     ],
     answer: [1],
-    explanation: "Des tests verts ne garantissent pas la conformité au périmètre ! En revue de PR, on lit toujours le diff : toute fonctionnalité hors périmètre doit être retirée avant fusion."
+    explanation: "Des tests verts ne garantissent pas la conformité au périmètre ! En revue humaine, tout ajout hors périmètre doit être retiré avant fusion."
   },
   {
     id: "s5-q8",
     theme: "git",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Le seuil de couverture est de 80 %. Tous les tests passent, mais la couverture atteint 78 %. Quel bilan ?",
+    question: "Le seuil de couverture exigé est de 80 %. Tous les tests unitaires passent, mais la couverture atteint 78 %. Quel bilan ?",
     choices: [
-      "Seuil non atteint malgré les tests réussis",
-      "Contrôles tous validés",
-      "Deux tests ont échoué"
+      "Le seuil de qualité n'est pas atteint bien que tous les tests réussissent",
+      "Les contrôles sont validés car aucun test n'a échoué",
+      "Exactement 2 % des tests ont échoué pendant la CI",
+      "La couverture n'est vérifiée qu'après le merge sur main"
     ],
     answer: [0],
-    explanation: "La réussite des tests et le taux de couverture sont deux indicateurs distincts : ici 0 test n'a échoué, mais 78 % < 80 %, donc la qualité exigée (seuil de couverture) n'est pas atteinte."
+    explanation: "Réussite des tests et couverture de code sont deux critères distincts : ici 0 test échoue, mais 78 % < 80 %, donc le contrôle de seuil échoue."
   },
 
   // =========================================================================
-  // 2. CONTRÔLE GIT (git_controle.odt — 10 QCM) [file: "controle-git"]
+  // 2. CONTRÔLE GIT (git_controle.odt — 10 QCM durcis) [file: "controle-git"]
   // =========================================================================
   {
     id: "git-q1",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "La commande `git fetch` :",
+    question: "Quel est l'effet exact de la commande `git fetch` ?",
     choices: [
-      "Télécharge les nouvelles branches et commits sans les fusionner",
-      "Télécharge et fusionne directement avec la branche courante",
-      "Supprime l’historique Git"
+      "Télécharge les nouveaux commits et branches distants et les fusionne dans la branche courante",
+      "Télécharge les nouveaux commits et branches distants sans modifier la branche courante",
+      "Compare la copie de travail avec le dépôt distant sans rien télécharger",
+      "Envoie les commits locaux vers le dépôt distant sans créer de merge"
     ],
-    answer: [0],
-    explanation: "`git fetch` télécharge uniquement les nouveautés du dépôt distant sans toucher à votre branche courante. C'est `git pull` qui télécharge ET intègre (merge ou rebase)."
+    answer: [1],
+    explanation: "`git fetch` rapatrie uniquement les nouveautés dans les références distantes (`origin/...`) sans toucher à votre branche courante. C'est `git pull` qui télécharge ET intègre."
   },
   {
     id: "git-q2",
@@ -136,333 +155,359 @@ window.REVISION_DATA.qcm = [
     file: "controle-git",
     source: "Contrôle Git",
     multi: true,
-    question: "Laquelle / lesquelles de ces commandes permettent de créer une branche locale ?",
+    question: "Laquelle / lesquelles de ces commandes créent réellement une nouvelle branche locale ?",
     choices: [
-      "git switch",
+      "git switch nom_branche",
       "git branch nom_branche",
       "git checkout -b nom_branche",
-      "git create branch"
+      "git merge -b nom_branche"
     ],
     answer: [1, 2],
-    explanation: "Deux réponses sont valides ! `git branch nom_branche` crée la branche sans basculer dessus ; `git checkout -b nom_branche` (équivalent moderne : `git switch -c nom_branche`) crée la branche ET bascule dessus. `git switch` seul ne crée pas de branche sans `-c`."
+    explanation: "`git branch nom_branche` crée la branche sans changer de branche ; `git checkout -b nom_branche` (ou `git switch -c`) la crée ET bascule dessus. `git switch nom_branche` sans `-c` ne fait que basculer sur une branche déjà existante."
   },
   {
     id: "git-q3",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "Une Pull Request (PR) sert à :",
+    question: "Quel est le rôle premier d'une Pull Request (PR) sur GitHub ?",
     choices: [
-      "Supprimer une branche",
-      "Proposer des modifications pour relecture et validation",
-      "Lancer automatiquement un workflow"
+      "Fusionner immédiatement une branche locale dans main sans relecture",
+      "Télécharger localement les commits d'une branche distante avant un merge",
+      "Soumettre les modifications d'une branche pour relecture, discussion et validation avant fusion",
+      "Déclencher localement les hooks pre-commit avant d'enregistrer un commit"
     ],
-    answer: [1],
-    explanation: "Une PR est avant tout une demande de relecture et de validation avant d'intégrer une branche dans une autre (souvent `main`)."
+    answer: [2],
+    explanation: "Une PR est une demande de relecture et validation avant intégration (pas une fusion automatique, ni un `git pull`)."
   },
   {
     id: "git-q4",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "Dans un workflow GitHub Actions (YAML), la section `on:` indique :",
+    question: "Dans un fichier YAML de workflow GitHub Actions, que définit la clé `on:` ?",
     choices: [
-      "La machine utilisée pour exécuter les jobs",
-      "Les déclencheurs de lancement du workflow (ex: push, pull_request)",
-      "Les étapes d’un job"
+      "L'environnement système (ex: ubuntu-latest) qui exécute les jobs",
+      "La liste ordonnée des commandes shell lancées dans un job",
+      "Les événements qui déclenchent le workflow (ex: push, pull_request)",
+      "Les branches autorisées à contourner la protection de branche"
     ],
-    answer: [1],
-    explanation: "La clé `on:` définit les événements déclencheurs (`push`, `pull_request`, etc.). La machine est `runs-on:` et les étapes sont `steps:`."
+    answer: [2],
+    explanation: "`on:` spécifie les déclencheurs (`push`, `pull_request`…). La machine est `runs-on:` et les commandes sont dans `steps:`."
   },
   {
     id: "git-q5",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "Les hooks `pre-commit` s’exécutent :",
+    question: "À quel moment précis s'exécute un hook Git `pre-commit` ?",
     choices: [
-      "Avant chaque commit",
-      "Après chaque commit",
-      "Avant chaque merge"
+      "Juste après la création du commit, avant le `git push`",
+      "Localement, juste avant la validation de chaque `git commit`",
+      "Sur les serveurs GitHub, au moment de l'ouverture d'une Pull Request",
+      "Uniquement avant un `git merge` sur la branche principale"
     ],
-    answer: [0],
-    explanation: "Un hook `pre-commit` s'exécute localement avant que le commit soit validé. Si le contrôle échoue, le commit est refusé."
+    answer: [1],
+    explanation: "Un hook `pre-commit` tourne localement avant d'enregistrer le commit ; s'il échoue, le commit est refusé."
   },
   {
     id: "git-q6",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "Si un workflow GitHub Actions (mode entreprise) échoue :",
+    question: "Si un workflow GitHub Actions exigé par les règles de protection de branche échoue sur une PR :",
     choices: [
-      "La PR ne peut pas être mergée si les règles de protection de branche sont activées",
-      "Le code est quand même intégré automatiquement",
-      "Rien ne se passe"
+      "La PR est automatiquement fermée et la branche distante est supprimée",
+      "La PR peut quand même être fusionnée si au moins un collègue l'approuve",
+      "La fusion de la PR est bloquée tant que le contrôle exigé ne passe pas",
+      "Les commits en échec sont retirés automatiquement par un `git reset`"
     ],
-    answer: [0],
-    explanation: "Lorsque des règles de protection de branche exigent la réussite des contrôles CI, un échec du workflow bloque la fusion de la PR."
+    answer: [2],
+    explanation: "Lorsque le contrôle CI est requis par les règles de protection de branche, son échec bloque la fusion de la PR jusqu'à correction."
   },
   {
     id: "git-q7",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "La commande pour configurer le nom d’utilisateur sur l’ensemble des projets Git est :",
+    question: "Quelle commande configure votre nom d'auteur Git pour l'ensemble de vos dépôts sur le poste ?",
     choices: [
       "git config user.name \"Nom\"",
+      "git config --local user.name \"Nom\"",
       "git config --global user.name \"Nom\"",
-      "git init --name \"Nom\""
+      "git init --global user.name \"Nom\""
     ],
-    answer: [1],
-    explanation: "L'option `--global` applique le réglage à tous les dépôts de l'utilisateur. Sans `--global`, le paramètre ne s'applique qu'au dépôt courant."
+    answer: [2],
+    explanation: "`--global` applique le paramètre à tous les dépôts de l'utilisateur. Sans `--global` (ou avec `--local`), le réglage ne vaut que pour le dépôt courant."
   },
   {
     id: "git-q8",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "Pour supprimer un fichier tout en le retirant du suivi Git (et préparer sa suppression pour le commit), on utilise :",
+    question: "Quelle commande supprime un fichier suivi sur le disque ET prépare immédiatement sa suppression dans l'index ?",
     choices: [
       "rm fichier.txt",
+      "git restore --staged fichier.txt",
       "git rm fichier.txt",
-      "git reset fichier.txt"
+      "git reset HEAD -- fichier.txt"
     ],
-    answer: [1],
-    explanation: "`git rm fichier.txt` supprime le fichier sur le disque ET prépare sa suppression dans l'index pour le prochain commit."
+    answer: [2],
+    explanation: "`git rm fichier.txt` supprime le fichier du disque et indexe cette suppression. `rm` seul supprime sur le disque sans mettre à jour l'index."
   },
   {
     id: "git-q9",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "Un conflit de merge signifie :",
+    question: "Dans quelle situation exacte Git déclenche-t-il un conflit lors d'un `git merge` ?",
     choices: [
-      "Que deux personnes (ou branches) ont modifié le même fichier aux mêmes lignes de manière incompatible",
-      "Que GitHub est en panne",
-      "Que le repo n’a plus de branche main"
+      "Dès que deux branches ont été modifiées depuis le dernier `git pull`, même sur des fichiers différents",
+      "Quand deux branches ont apporté des modifications incompatibles aux mêmes lignes d'un même fichier",
+      "Chaque fois qu'une branche comporte plus de commits que la branche `main`",
+      "Quand on lance `git merge` sans avoir exécuté `git stash` au préalable"
     ],
-    answer: [0],
-    explanation: "Git fusionne automatiquement les modifications sur des zones différentes, mais déclenche un conflit dès que deux changements incompatibles touchent les mêmes lignes."
+    answer: [1],
+    explanation: "Git combine automatiquement des changements touchant des fichiers ou zones distinctes ; un conflit survient uniquement quand deux modifications incompatibles portent sur les mêmes lignes."
   },
   {
     id: "git-q10",
     theme: "git",
     file: "controle-git",
     source: "Contrôle Git",
-    question: "Que fait `git reset --hard` (ex: `git reset --hard HEAD`) ?",
+    question: "Que produit exactement `git reset --hard HEAD` ?",
     choices: [
-      "Supprime définitivement les modifications locales non commitées (index et fichiers suivis)",
-      "Sauvegarde les fichiers dans le stash",
-      "Fait un merge automatique"
+      "Retire les fichiers de l'index tout en conservant les modifications locales sur le disque",
+      "Met les modifications en cours de côté dans la pile `stash` et nettoie la copie de travail",
+      "Réinitialise l'index et les fichiers suivis au dernier commit en perdant les modifications locales",
+      "Annule le dernier commit tout en gardant ses changements prêts dans l'index"
     ],
-    answer: [0],
-    explanation: "`git reset --hard HEAD` réinitialise l'index ET les fichiers suivis au dernier commit : les modifications locales sont définitivement perdues."
+    answer: [2],
+    explanation: "`git reset --hard HEAD` écrase l'index ET les fichiers suivis par l'état de `HEAD` : les modifications locales de ces fichiers sont définitivement perdues."
   },
 
   // =========================================================================
-  // 3. FICHE RÉVISION GIT — 15 NOUVEAUX QCM CIBLÉS [file: "fiche-git"]
+  // 3. FICHE RÉVISION GIT — 15 QCM AMBIGUS & CIBLÉS [file: "fiche-git"]
   // =========================================================================
   {
     id: "fgit-q1",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Un fichier `README.md` contient « Salle A ». Tu écris « Salle B », fais `git add README.md`, puis remplaces B par C sans refaire `git add`. Que montre `git diff --staged` ?",
+    question: "`README.md` contient « Salle A » dans HEAD. Tu écris « Salle B », fais `git add README.md`, puis remplaces B par « Salle C » sans refaire `git add`. Que montre `git diff --staged` ?",
     choices: [
-      "Salle A → Salle B (dernier commit → index)",
-      "Salle B → Salle C (index → copie de travail)",
-      "Salle A → Salle C"
+      "Le passage de Salle B vers Salle C",
+      "Le passage de Salle A vers Salle C",
+      "Le passage de Salle A vers Salle B",
+      "Rien, car le fichier a été modifié après le `git add`"
     ],
-    answer: [0],
-    explanation: "`git diff --staged` compare toujours le **dernier commit → l'index** (soit Salle A → Salle B). C'est `git diff` (sans `--staged`) qui montre Salle B → Salle C."
+    answer: [2],
+    explanation: "`git diff --staged` compare toujours **HEAD → index** (soit Salle A → Salle B). `git diff` (sans `--staged`) compare **index → copie de travail** (Salle B → Salle C)."
   },
   {
     id: "fgit-q2",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Dans le même scénario (A commité, B indexé, C sur le disque), quelle version est enregistrée si tu fais immédiatement `git commit -m \"Renomme\"` ?",
+    question: "Dans le même scénario (A dans HEAD, B dans l'index, C sur le disque), que se passe-t-il si tu lances `git commit -m \"Renomme\"` maintenant ?",
     choices: [
-      "Salle C, et le fichier devient propre",
-      "Salle B, et Salle C reste modifiée sur le disque",
-      "Git refuse le commit tant que C n'est pas indexé"
+      "Git enregistre Salle C dans le commit et vide la copie de travail",
+      "Git enregistre Salle B dans le commit, et Salle C reste modifiée sur le disque",
+      "Git bloque le commit tant que Salle C n'a pas été indexée par `git add`",
+      "Git enregistre Salle B et écrase Salle C par Salle B sur le disque"
     ],
     answer: [1],
-    explanation: "`git commit` n'enregistre QUE le contenu de l'index (**Salle B**). La version **Salle C** reste intacte dans la copie de travail (non indexée)."
+    explanation: "`git commit` enregistre exactement l'instantané présent dans l'index (**Salle B**), sans toucher à la copie de travail où **Salle C** reste présente."
   },
   {
     id: "fgit-q3",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Quelle commande permet de n'ajouter à l'index que certains blocs précis d'un fichier modifié ?",
-    choices: ["git add -p", "git add --hard", "git commit -p"],
-    answer: [0],
-    explanation: "`git add -p` (patch mode) permet de parcourir un fichier bloc par bloc et de choisir précisément ce qui entrera dans le prochain commit."
+    question: "Tu as modifié deux paragraphes dans un même fichier mais tu veux n'en indexer qu'un seul pour le prochain commit. Quelle commande choisir ?",
+    choices: ["git add -u", "git add --staged", "git add -p", "git diff --patch"],
+    answer: [2],
+    explanation: "`git add -p` (mode interactif par blocs / patch) permet de sélectionner précisément quels blocs d'un fichier entrent dans l'index."
   },
   {
     id: "fgit-q4",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Quelle est la différence cruciale entre `git restore --staged fichier` et `git restore fichier` ?",
+    question: "Quelle affirmation distingue correctement `git restore --staged f.md` et `git restore f.md` ?",
     choices: [
-      "`--staged` retire le fichier de l'index en gardant tes modifications sur le disque ; sans `--staged`, les modifications locales non préparées sont abandonnées",
-      "Les deux suppriment définitivement le fichier du disque",
-      "`git restore fichier` publie le fichier sur GitHub"
+      "`--staged` annule les modifications sur le disque ; sans `--staged`, le fichier est retiré de l'index",
+      "`--staged` retire le fichier de l'index en gardant le travail sur le disque ; sans `--staged`, il abandonne les modifications non indexées",
+      "`--staged` supprime le fichier du dépôt ; sans `--staged`, il restaure le commit précédent",
+      "Les deux commandes déplacent le pointeur HEAD vers le commit parent"
     ],
-    answer: [0],
-    explanation: "Piège classique de la Fiche Git : `git restore --staged f` désindexe sans perte ; `git restore f` (sans `--staged`) **écrase** vos modifications non indexées en restaurant depuis l'index !"
+    answer: [1],
+    explanation: "Piège classique : `git restore --staged f` désindexe sans rien perdre sur le disque ; `git restore f` restaure le fichier depuis l'index et **perd** les modifications non préparées."
   },
   {
     id: "fgit-q5",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Tu es sur la branche `feature-A` et tu veux intégrer les derniers commits de `main` distant dans `feature-A`. Que fais-tu ?",
+    question: "Tu es sur `feature-A` et tu veux récupérer les derniers commits de `main` distant dans `feature-A`. Quelle séquence exécuter ?",
     choices: [
-      "Rester sur `feature-A`, puis `git fetch origin` et `git merge origin/main`",
-      "Basculer sur `main`, puis `git merge feature-A`",
-      "Exécuter `git push origin main`"
+      "Basculer sur `main`, faire `git fetch origin`, puis `git merge feature-A`",
+      "Rester sur `feature-A`, faire `git fetch origin`, puis `git merge origin/main`",
+      "Rester sur `feature-A`, faire `git merge main`, puis `git fetch origin`",
+      "Basculer sur `origin/main`, puis faire `git merge feature-A`"
     ],
-    answer: [0],
-    explanation: "`git merge X` intègre toujours `X` **dans la branche courante**. Pour mettre `feature-A` à jour depuis `origin/main`, on reste sur `feature-A` !"
+    answer: [1],
+    explanation: "`git merge X` intègre toujours `X` **dans la branche courante**. Il faut donc rester sur `feature-A`, actualiser les refs distantes (`git fetch origin`), puis lancer `git merge origin/main`."
   },
   {
     id: "fgit-q6",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Que fait `git branch -m nouveau-nom` ?",
+    question: "Que réalise la commande `git branch -m nouveau-nom` ?",
     choices: [
-      "Supprime la branche courante",
-      "Renomme la branche locale courante",
-      "Fusionne `nouveau-nom` dans `main`"
+      "Fusionne la branche `nouveau-nom` dans la branche courante",
+      "Crée une branche `nouveau-nom` et bascule immédiatement dessus",
+      "Renomme la branche locale sur laquelle vous vous trouvez",
+      "Supprime la branche `nouveau-nom` après vérification de son merge"
     ],
-    answer: [1],
-    explanation: "`git branch -m nouveau-nom` renomme la branche locale sur laquelle vous êtes (`-m` pour move/rename)."
+    answer: [2],
+    explanation: "`-m` (move/rename) renomme la branche locale courante. (`-d` supprime ; `switch -c` crée et bascule)."
   },
   {
     id: "fgit-q7",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Dans le modèle **Gitflow**, quel est le rôle respectif des branches `develop` et `main` ?",
+    question: "Dans le modèle de branches **Gitflow**, quelle distinction sépare `develop` et `main` ?",
     choices: [
-      "`develop` rassemble les fonctionnalités avant une release ; `main` porte les versions publiées",
-      "`main` sert aux brouillons non testés ; `develop` contient les versions publiées",
-      "Il n'y a pas de branche `main` dans Gitflow"
+      "`main` rassemble les fonctionnalités au fil de l'eau ; `develop` conserve uniquement les releases publiées",
+      "`develop` rassemble les fonctionnalités avant préparation d'une release ; `main` porte les versions publiées",
+      "`develop` sert uniquement aux tests locaux non poussés ; `main` contient les pull requests en attente",
+      "`develop` et `main` pointent en permanence sur le même commit après chaque PR"
     ],
-    answer: [0],
-    explanation: "Dans Gitflow, `develop` intègre les fonctionnalités en continu avant la préparation d'une release, tandis que `main` ne contient que les versions publiées (stables)."
+    answer: [1],
+    explanation: "Dans Gitflow, `develop` est la branche d'intégration continue des fonctionnalités avant les releases, tandis que `main` porte les versions publiées."
   },
   {
     id: "fgit-q8",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Quelle différence oppose `git merge` et `git rebase` sur les identifiants des commits ?",
+    question: "Quelle différence technique majeure oppose `git merge` et `git rebase` ?",
     choices: [
+      "`merge` réécrit les identifiants des commits fusionnés ; `rebase` les conserve intacts",
+      "`merge` ne peut jamais provoquer de conflit ; `rebase` provoque toujours un conflit",
       "`merge` réunit les historiques sans réécrire les commits existants ; `rebase` rejoue les commits sur une nouvelle base et change leurs identifiants",
-      "`merge` change tous les identifiants ; `rebase` ne les modifie jamais",
-      "Ils produisent exactement le même graphe de commits"
+      "`merge` fonctionne uniquement en distant ; `rebase` fonctionne uniquement sur `main`"
     ],
-    answer: [0],
-    explanation: "`rebase` recrée des commits sur une nouvelle base (nouveaux hash). C'est pourquoi on évite de rebaser une branche déjà partagée."
+    answer: [2],
+    explanation: "`merge` préserve les commits existants et leurs hash ; `rebase` rejoue les commits sur une nouvelle base, ce qui recrée de nouveaux identifiants de commits."
   },
   {
     id: "fgit-q9",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Sur une branche déjà partagée avec d'autres personnes, tu repères une petite erreur dans un commit publié. Quelle est la bonne pratique ?",
+    question: "Tu repères une faute dans un commit déjà poussé sur une branche partagée avec ton équipe. Quelle action privilégier ?",
     choices: [
-      "Ajouter un nouveau commit correctif plutôt que modifier le commit publié",
-      "Réécrire le commit publié et forcer le push sans prévenir",
-      "Supprimer le dépôt distant et le recréer"
+      "Modifier le commit avec `git commit --amend` puis forcer le push",
+      "Rebaser la branche pour supprimer le commit fautif de l'historique",
+      "Ajouter un nouveau commit correctif sans réécrire le commit publié",
+      "Exécuter `git reset --hard HEAD~1` puis refaire un commit propre"
     ],
-    answer: [0],
-    explanation: "Sur une branche déjà partagée, préférez toujours ajouter un commit correctif plutôt que réécrire un commit déjà publié."
+    answer: [2],
+    explanation: "Sur une branche déjà partagée, on évite de réécrire l'historique (ce qui désynchronise l'équipe) : on ajoute simplement un commit correctif."
   },
   {
     id: "fgit-q10",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "À quoi sert l'option `-u` dans `git stash push -u` ?",
+    question: "Pourquoi ajoute-t-on `-u` dans `git stash push -u` par rapport à un simple `git stash` ?",
     choices: [
-      "Mettre aussi de côté les fichiers non suivis (untracked), pas seulement les fichiers déjà suivis",
-      "Publier le stash sur GitHub",
-      "Supprimer définitivement le stash après 1 heure"
+      "Pour pousser automatiquement le brouillon sur le dépôt distant `origin`",
+      "Pour inclure aussi les fichiers non suivis (`untracked`) dans la mise de côté",
+      "Pour écraser le dernier stash existant sans créer de nouvelle entrée",
+      "Pour réappliquer immédiatement le stash après le prochain `git pull`"
     ],
-    answer: [0],
-    explanation: "Par défaut `git stash` ignore les nouveaux fichiers non suivis. L'option `-u` (`--include-untracked`) les inclut dans la mise de côté."
+    answer: [1],
+    explanation: "Sans `-u`, `git stash` ne met de côté que les fichiers déjà suivis par Git. `-u` (`--include-untracked`) inclut les nouveaux fichiers non suivis."
   },
   {
     id: "fgit-q11",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Après avoir résolu un conflit lors d'un `git rebase` et fait `git add fichier`, quelle commande termine l'opération ?",
-    choices: ["git rebase --continue", "git merge --finish", "git push --force"],
-    answer: [0],
-    explanation: "Après `git add fichier`, on termine une fusion par `git commit`, et un rebase par `git rebase --continue`."
+    question: "Un conflit survient pendant un `git rebase`. Tu corriges le fichier, retires les marqueurs et fais `git add fichier`. Quelle commande exécuter ensuite ?",
+    choices: [
+      "git commit -m \"Resolve conflict\"",
+      "git merge --continue",
+      "git rebase --continue",
+      "git push --continue"
+    ],
+    answer: [2],
+    explanation: "Après `git add` sur un fichier résolu : `git commit` termine un **merge**, tandis que `git rebase --continue` poursuit un **rebase**."
   },
   {
     id: "fgit-q12",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Dans Git Bash, quelle différence y a-t-il entre `history` et `git log` ?",
+    question: "Dans Git Bash, quelle différence oppose `history` et `git log` ?",
     choices: [
-      "`history` affiche les commandes saisies dans le terminal ; `git log` affiche l'historique des commits Git",
-      "`history` affiche les commits distants ; `git log` affiche les erreurs système",
-      "Ce sont deux synonymes exacts"
+      "`history` liste les commits de toutes les branches ; `git log` liste uniquement la branche courante",
+      "`history` liste les commandes tapées dans le shell ; `git log` liste les commits du dépôt Git",
+      "`history` affiche les diff des fichiers ; `git log` affiche uniquement les tags publiés",
+      "`history` consulte l'historique GitHub ; `git log` consulte l'historique local"
     ],
-    answer: [0],
-    explanation: "Mentionné dans la Fiche Git : `history` est une commande du shell (liste des commandes tapées), tandis que `git log` (ou `git log --oneline`) liste les commits du dépôt."
+    answer: [1],
+    explanation: "`history` est une commande du terminal Bash (historique de vos commandes saisies), alors que `git log` affiche les commits enregistrés dans Git."
   },
   {
     id: "fgit-q13",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Que fait `git commit` vis-à-vis de GitHub ?",
+    question: "Après `git commit -m \"Doc regles\"`, où se trouve ce nouveau commit ?",
     choices: [
-      "Rien : un commit enregistre uniquement dans l'historique local et ne publie rien sur GitHub",
-      "Il envoie automatiquement le code sur GitHub et fusionne dans `main`",
-      "Il crée automatiquement une Pull Request"
+      "Dans l'index local, en attente d'un `git add` final",
+      "Dans l'historique local du dépôt, mais pas encore publié sur GitHub",
+      "Sur GitHub dans la branche distante, mais pas encore dans `main`",
+      "Dans une Pull Request en brouillon automatiquement ouverte"
     ],
-    answer: [0],
-    explanation: "`git commit` reste 100 % local. Il faut exécuter `git push` pour envoyer les commits vers le dépôt distant (`origin`)."
+    answer: [1],
+    explanation: "Un `git commit` écrit uniquement dans l'historique local. Rien n'est envoyé sur GitHub tant que vous ne lancez pas `git push`."
   },
   {
     id: "fgit-q14",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Que fait `git tag v1.0` ?",
+    question: "Quel est l'effet exact de la commande `git tag v1.0` ?",
     choices: [
-      "Nomme le commit courant avec l'étiquette `v1.0` sans le modifier",
-      "Crée une nouvelle branche appelée `v1.0`",
-      "Supprime tous les commits antérieurs à `v1.0`"
+      "Crée une branche nommée `v1.0` qui avance automatiquement avec les commits suivants",
+      "Modifie le message du dernier commit pour y préfixer `[v1.0]`",
+      "Pose une étiquette fixe nommant le commit courant sans le modifier",
+      "Publie immédiatement une release `v1.0` sur la page GitHub du projet"
     ],
-    answer: [0],
-    explanation: "Un tag pose un repère fixe sur le commit courant (ex. pour marquer une version publiée) sans modifier le commit."
+    answer: [2],
+    explanation: "`git tag v1.0` pose un repère fixe sur le commit courant sans l'altérer (et reste local tant qu'il n'est pas poussé)."
   },
   {
     id: "fgit-q15",
     theme: "git",
     file: "fiche-git",
     source: "Fiche Git",
-    question: "Que signifie la formule « Git ≠ GitHub » ?",
+    question: "Que signifie précisément la distinction « Git ≠ GitHub » ?",
     choices: [
-      "Git est l'outil distribué qui fonctionne localement sans site web ; GitHub (comme GitLab ou Bitbucket) est une plateforme d'hébergement de dépôts",
-      "GitHub ne permet pas d'utiliser Git",
-      "Git ne fonctionne que sur Linux alors que GitHub ne fonctionne que sur Windows"
+      "Git gère les dépôts locaux uniquement ; GitHub gère les branches et les fusions",
+      "Git est l'outil de versionnement distribué (utilisable sans site web) ; GitHub est un service d'hébergement de dépôts parmi d'autres (GitLab, Bitbucket)",
+      "Git est la version en ligne de commande de GitHub, qui nécessite un compte connecté",
+      "Git sert aux petits groupes ; GitHub est un modèle de branches équivalent à Gitflow"
     ],
-    answer: [0],
-    explanation: "Git est le moteur de gestion de versions (utilisable en terminal, éditeur ou GUI, même hors ligne). GitHub, GitLab et Bitbucket hébergent les dépôts distants."
+    answer: [1],
+    explanation: "Git fonctionne totalement en local sans aucun site web. GitHub, GitLab et Bitbucket sont des plateformes hébergeant des dépôts Git."
   },
 
   // =========================================================================
@@ -473,34 +518,40 @@ window.REVISION_DATA.qcm = [
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Qui ordonne le backlog produit selon la valeur pour la bibliothèque ?",
-    choices: ["Le Scrum Master", "Le Product Owner", "Le dernier auteur de la PR"],
+    question: "Qui ordonne le Product Backlog selon la valeur pour la bibliothèque ?",
+    choices: [
+      "Le Scrum Master",
+      "Le Product Owner",
+      "L'équipe de développement",
+      "Le dernier auteur de la Pull Request"
+    ],
     answer: [1],
-    explanation: "Le Product Owner (PO) est responsable de la valeur du produit : il clarifie les besoins et ordonne (priorise) le Product Backlog."
+    explanation: "Le Product Owner (PO) clarifie les besoins métier et ordonne le Product Backlog selon la valeur."
   },
   {
     id: "s5-q10",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Dans une matrice RACI, quelle lettre désigne la personne qui répond de la décision finale (Approbateur / Accountable) ?",
-    choices: ["R", "C", "A"],
+    question: "Dans une matrice RACI, quelle lettre désigne l'unique personne qui répond de la décision finale (Approbateur / Accountable) ?",
+    choices: ["R (Responsible)", "C (Consulted)", "A (Accountable)", "I (Informed)"],
     answer: [2],
-    explanation: "RACI = **R**esponsible (Réalise), **A**ccountable (Approuve / décide en dernier ressort, une seule personne), **C**onsulted (Consulté), **I**nformed (Informé)."
+    explanation: "Piège classique : **R** réalise la tâche, tandis que **A** (*Accountable*) approuve et porte la responsabilité de la décision finale."
   },
   {
     id: "s5-q11",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Quelle proposition est une User Story ?",
+    question: "Laquelle de ces formulations est une véritable User Story ?",
     choices: [
       "Comme étudiant, je veux consulter ma demande pour savoir si je dispose de la salle.",
-      "Ajouter une colonne statut dans la base.",
-      "Créer une branche pour la consultation."
+      "Ajouter une colonne statut dans la table demandes de la base SQL.",
+      "Créer une branche feature/consultation et écrire les tests unitaires.",
+      "Afficher un badge vert sur le tableau de bord d'administration."
     ],
     answer: [0],
-    explanation: "Une User Story suit la structure « En tant que / Comme [qui], je veux [quoi] afin de / pour [pourquoi] » (besoin utilisateur, pas tâche technique)."
+    explanation: "Une User Story suit la structure « Comme / En tant que [qui], je veux [quoi] pour / afin de [pourquoi] » (besoin utilisateur, et non tâche technique)."
   },
   {
     id: "s5-q12",
@@ -509,9 +560,10 @@ window.REVISION_DATA.qcm = [
     source: "Partiel blanc S5",
     question: "Que montre principalement un diagramme de Gantt ?",
     choices: [
-      "Les responsabilités de validation",
-      "Les tâches et leurs dates sur un calendrier",
-      "Les états possibles d’une demande"
+      "La répartition des responsabilités de validation (RACI)",
+      "Les tâches, leurs durées et leurs dates sur un calendrier",
+      "Les états successifs possibles d'une demande au fil du temps",
+      "La priorisation des exigences selon leur caractère indispensable"
     ],
     answer: [1],
     explanation: "Le Gantt situe les tâches dans le temps (dates/durées sur un calendrier). Le réseau PERT met l'accent sur leurs dépendances."
@@ -521,102 +573,109 @@ window.REVISION_DATA.qcm = [
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "La démo dépend d’une validation. Selon le planning, elle ne peut commencer qu’après cette validation. Que représente ce lien ?",
-    choices: ["Un rôle", "Un incident", "Une dépendance"],
+    question: "La démo ne peut commencer qu'après une validation préalable. Que représente ce lien dans le planning ?",
+    choices: ["Un jalon de clôture", "Un incident constaté", "Une dépendance", "Une hypothèse de cadrage"],
     answer: [2],
-    explanation: "Le fait qu'une tâche ne puisse commencer qu'après la fin d'une autre est une **dépendance** (lien d'antériorité)."
+    explanation: "Qu'une tâche B ne puisse démarrer qu'après la fin d'une tâche A définit une **dépendance**."
   },
   {
     id: "s5-q14",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Mercredi, l’accès nécessaire à la répétition est déjà bloqué. Comment qualifier ce blocage constaté ?",
-    choices: ["Un incident", "Un risque futur", "Une hypothèse de départ"],
+    question: "Mercredi matin, l'accès serveur nécessaire à la répétition est déjà bloqué. Comment qualifier ce blocage constaté ?",
+    choices: ["Un incident", "Un risque futur", "Une dépendance de planning", "Une hypothèse de départ"],
     answer: [0],
-    explanation: "Un **risque** est incertain et futur. Dès qu'il survient et est constaté, c'est un **incident**."
+    explanation: "Un **risque** est incertain et futur ; dès qu'il survient et est constaté, c'est un **incident**."
   },
   {
     id: "s5-q15",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Sans contrôle des doubles réservations, la V1 manque son objectif. Quelle priorité MoSCoW lui attribuer ?",
-    choices: ["Could have", "Must have", "Won’t have this time"],
+    question: "Sans contrôle des doubles réservations, la V1 manque son objectif principal. Quelle priorité MoSCoW lui attribuer ?",
+    choices: ["Should have", "Must have", "Could have", "Won’t have this time"],
     answer: [1],
-    explanation: "**Must have** = exigence indispensable sans laquelle le projet échoue."
+    explanation: "**Must have** = indispensable, sans quoi le produit échoue. *Should have* est important mais contournable."
   },
   {
     id: "s5-q16",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "La démo a lieu dans une heure et son accès est bloqué. Selon la matrice d’Eisenhower, débloquer l’accès est…",
-    choices: ["important mais non urgent", "urgent mais peu important", "urgent et important"],
+    question: "La démo a lieu dans une heure et l'accès à l'application est bloqué. Selon la matrice d'Eisenhower, débloquer l'accès est…",
+    choices: [
+      "important mais non urgent",
+      "urgent mais peu important",
+      "urgent et important",
+      "ni urgent ni important"
+    ],
     answer: [2],
-    explanation: "Échéance imminente (**urgent**) + fort impact sur l'objectif (**important**) ⇒ **urgent et important**."
+    explanation: "Échéance dans 1h (**urgent**) + impact critique sur la démo (**important**) ⇒ **urgent et important**."
   },
   {
     id: "s5-q17",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Que cherche-t-on à décider au Sprint Planning ?",
+    question: "Que cherche-t-on à décider pendant le Sprint Planning ?",
     choices: [
-      "L’objectif du sprint et le travail envisagé",
-      "Les améliorations de méthode après le sprint",
-      "La note finale du projet"
+      "L'objectif du sprint et le travail envisagé (Sprint Backlog)",
+      "Les améliorations de méthode de travail pour le sprint suivant",
+      "La validation de l'incrément livré avec les parties prenantes",
+      "L'ajustement quotidien des tâches en 15 minutes"
     ],
     answer: [0],
-    explanation: "Au Sprint Planning, l'équipe Scrum définit l'objectif du sprint et le Sprint Backlog (éléments retenus + plan)."
+    explanation: "Au **Sprint Planning**, on fixe l'objectif du sprint et le Sprint Backlog. (Améliorations = Rétrospective ; Démo = Sprint Review ; 15 min = Daily)."
   },
   {
     id: "s5-q18",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "Pendant quelle rencontre montre-t-on le résultat aux utilisateurs / parties prenantes pour discuter de la suite ?",
-    choices: ["Rétrospective", "Sprint Planning", "Sprint Review"],
+    question: "Pendant quelle rencontre présente-t-on le résultat terminé aux utilisateurs pour discuter de la suite du produit ?",
+    choices: ["La Rétrospective", "Le Sprint Planning", "La Sprint Review", "Le Daily Scrum"],
     answer: [2],
-    explanation: "**Sprint Review = Produit** (démo et retours utilisateurs). **Rétrospective = Équipe** (méthode)."
+    explanation: "**Sprint Review = Produit** (démo et retours utilisateurs). **Rétrospective = Équipe** (façon de travailler)."
   },
   {
     id: "s5-q19",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "L’équipe veut comprendre pourquoi ses PR sont trop grandes et changer sa pratique. Quel moment convient ?",
-    choices: ["Sprint Review", "Rétrospective", "Lancement de la release"],
+    question: "L'équipe veut comprendre pourquoi ses Pull Requests sont trop grandes et améliorer sa pratique. Quel rendez-vous convient ?",
+    choices: ["La Sprint Review", "La Rétrospective", "Le Sprint Planning", "Le Daily Scrum"],
     answer: [1],
-    explanation: "La **Rétrospective** examine le fonctionnement de l'équipe et choisit une amélioration concrète de ses pratiques."
+    explanation: "La **Rétrospective** porte sur l'organisation et les pratiques internes de l'équipe."
   },
   {
     id: "s5-q20",
     theme: "gestion",
     file: "partiel-s5",
     source: "Partiel blanc S5",
-    question: "En Kanban, la limite de deux cartes en revue (WIP limit = 2) est atteinte. Quelle action respecte cette limite ?",
+    question: "En Kanban, la limite de 2 cartes en revue (WIP limit = 2) est atteinte. Quelle action respecte vraiment Kanban ?",
     choices: [
-      "Aider à terminer une revue avant d’en tirer une autre",
-      "Commencer une troisième revue si elle est petite",
-      "Déclarer une carte terminée sans la relire"
+      "Aider à terminer une revue en cours avant de tirer une nouvelle carte",
+      "Tirer une 3e carte uniquement si sa taille estimée est très petite",
+      "Passer temporairement la limite WIP à 3 puis la remettre à 2 demain",
+      "Déplacer la carte suivante en revue et mettre la plus ancienne en pause"
     ],
     answer: [0],
-    explanation: "Quand la limite WIP est atteinte en Kanban, on n'ajoute pas de nouvelle carte et on aide à finir ce qui est en cours."
+    explanation: "En Kanban, on respecte la limite WIP : on ne la contourne pas, on collabore pour débloquer et finir ce qui est déjà en cours avant de tirer une autre carte."
   },
 
   // =========================================================================
-  // 5. QCM GESTION DE PROJET AGILE (21 QCM) [file: "qcm-agile"]
+  // 5. QCM GESTION DE PROJET AGILE (21 QCM — distracteurs resserrés) [file: "qcm-agile"]
   // =========================================================================
   {
     id: "ag-q1",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quel est le document de référence des méthodes agiles ?",
-    choices: ["Le manifeste Agile", "Le guide Scrum", "Le cahier des charges", "Le PMBOK"],
-    answer: [0],
-    explanation: "Le **Manifeste Agile** (4 valeurs, 12 principes) est la référence commune à toutes les méthodes agiles."
+    question: "Quel est le document fondateur commun à l'ensemble des méthodes agiles ?",
+    choices: ["Le Guide Scrum", "Le Manifeste Agile", "Le PMBOK", "Le cahier des charges fonctionnel"],
+    answer: [1],
+    explanation: "Le **Manifeste Agile** (4 valeurs, 12 principes) est la référence commune à toutes les approches agiles. Le Guide Scrum ne régit que Scrum."
   },
   {
     id: "ag-q2",
@@ -624,144 +683,154 @@ window.REVISION_DATA.qcm = [
     file: "qcm-agile",
     source: "QCM Agile",
     multi: true,
-    question: "Quel(s) outil(s) sont classiquement dédiés au suivi visuel des tâches dans un projet Agile (tableaux Kanban / Scrum) ?",
-    choices: ["Trello", "Jira", "Notion", "Excel"],
+    question: "Lesquels de ces outils sont classiquement dédiés au suivi visuel des tableaux Scrum / Kanban en projet Agile ?",
+    choices: ["Trello", "Jira", "Microsoft Project", "Excel"],
     answer: [0, 1],
-    explanation: "**Trello** et **Jira** sont les deux outils Agile emblématiques (tableaux Kanban / Scrum). Excel n'est pas un outil Agile dédié."
+    explanation: "**Trello** (tableaux Kanban) et **Jira** (Scrum/Kanban) sont les deux références citées en cours. MS Project est plutôt orienté Gantt/traditionnel et Excel est un tableur générique."
   },
   {
     id: "ag-q3",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quel est le nom du cycle de développement en Scrum ?",
-    choices: ["Sprint", "Itération", "Phase", "Prototype"],
-    answer: [0],
-    explanation: "En Scrum, les cycles de durée fixe s'appellent des **Sprints**."
+    question: "Comment nomme-t-on officiellement le cycle de développement de durée fixe en Scrum ?",
+    choices: ["Un jalon", "Une phase", "Un Sprint", "Un incrément"],
+    answer: [2],
+    explanation: "En Scrum, le cycle de durée fixe s'appelle un **Sprint** (l'*incrément* est le résultat produit à la fin du sprint)."
   },
   {
     id: "ag-q4",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Combien de principes fondateurs contient le Manifeste Agile ?",
+    question: "Combien de **principes** fondateurs contient le Manifeste Agile ?",
     choices: ["4", "8", "12", "10"],
     answer: [2],
-    explanation: "Le Manifeste Agile comporte **4 valeurs** et **12 principes**."
+    explanation: "Ne confondez pas les deux chiffres : le Manifeste Agile comporte **4 valeurs** et **12 principes**."
   },
   {
     id: "ag-q5",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelles sont les trois responsabilités / entités principales de Scrum ?",
+    question: "Quelles sont les trois responsabilités qui composent une équipe Scrum ?",
     choices: [
+      "Chef de projet, Product Owner, Équipe de développement",
       "Product Owner, Scrum Master, Équipe de développement",
-      "Client, Manager, Développeur",
-      "Chef de projet, Testeur, Architecte",
-      "Product Manager, UX Designer, Développeur"
+      "Product Manager, Scrum Master, Client",
+      "Scrum Master, Architecte, Testeur"
     ],
-    answer: [0],
-    explanation: "L'équipe Scrum réunit Product Owner, Scrum Master et Développeurs."
+    answer: [1],
+    explanation: "Une équipe Scrum réunit exactement 3 responsabilités : **Product Owner**, **Scrum Master** et **Développeurs** (pas de chef de projet)."
   },
   {
     id: "ag-q6",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quand le Sprint Backlog est-il créé ?",
-    choices: ["Pendant la rétrospective", "Pendant le Sprint Planning", "Pendant le daily meeting", "À la fin du sprint"],
+    question: "À quel moment précis le **Sprint Backlog** est-il construit ?",
+    choices: [
+      "Pendant la Sprint Review précédente",
+      "Pendant le Sprint Planning",
+      "Pendant le premier Daily Scrum",
+      "Pendant la Rétrospective"
+    ],
     answer: [1],
-    explanation: "Le **Sprint Backlog** est préparé lors du **Sprint Planning** en début de sprint."
+    explanation: "Le **Sprint Backlog** (objectif du sprint + éléments retenus + plan de réalisation) est établi lors du **Sprint Planning**."
   },
   {
     id: "ag-q7",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelle est la durée typique (et maximale) d’un Daily Scrum / daily stand-up ?",
+    question: "Quelle est la durée maximale (timebox) d'un Daily Scrum ?",
     choices: ["5 minutes", "10 minutes", "15 minutes", "30 minutes"],
     answer: [2],
-    explanation: "Le Daily Scrum dure **15 minutes** chaque jour ouvré."
+    explanation: "Le Daily Scrum est strictement limité à **15 minutes** chaque jour ouvré."
   },
   {
     id: "ag-q8",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelle est la taille recommandée pour une équipe Scrum ?",
+    question: "Quelle est la taille recommandée en cours pour une équipe Scrum ?",
     choices: ["3 à 5 personnes", "5 à 9 personnes", "10 à 15 personnes", "15 à 20 personnes"],
     answer: [1],
-    explanation: "La taille classique recommandée en cours est **5 à 9 personnes** (petite équipe autonome de 10 personnes ou moins)."
+    explanation: "La fourchette classique du cours est **5 à 9 personnes** (petite équipe autonome de 10 personnes ou moins)."
   },
   {
     id: "ag-q9",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Qui fixe les engagements sur ce qui est réalisable durant le sprint ?",
-    choices: ["Le Product Owner", "Le Scrum Master", "L’équipe de développement", "Le client"],
+    question: "Qui détermine le volume de travail réalisable et s'engage sur la réalisation durant le sprint ?",
+    choices: ["Le Product Owner", "Le Scrum Master", "L'équipe de développement", "Le sponsor client"],
     answer: [2],
-    explanation: "Les **développeurs** évaluent ce qui est réalisable. Toute l'équipe Scrum définit ensemble l'objectif du sprint."
+    explanation: "Ce sont les **développeurs** qui sélectionnent ce qu'ils estiment réalisable (avec le PO sur les priorités) et organisent la réalisation."
   },
   {
     id: "ag-q10",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelle méthode N'est PAS une méthode agile ?",
+    question: "Laquelle de ces méthodes N'est PAS une méthode agile ?",
     choices: ["Scrum", "Kanban", "Cycle en V", "XP (Extreme Programming)"],
     answer: [2],
-    explanation: "Le **Cycle en V** est une approche traditionnelle séquentielle."
+    explanation: "Le **Cycle en V** est une approche traditionnelle séquentielle. Scrum, Kanban et XP sont agiles."
   },
   {
     id: "ag-q11",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quel est le rôle principal du Product Owner ?",
+    question: "Quel est le rôle central du Product Owner (PO) ?",
     choices: [
-      "Tester les fonctionnalités développées",
-      "Définir les besoins et prioriser le backlog",
-      "Organiser les sprints",
-      "Manager les développeurs"
+      "Lever les obstacles techniques et faire respecter le cadre Scrum",
+      "Clarifier les besoins métier et ordonner le Product Backlog par valeur",
+      "Répartir chaque tâche quotidienne entre les développeurs",
+      "Animer la Rétrospective et rédiger le compte rendu du Daily"
     ],
     answer: [1],
-    explanation: "Le PO clarifie les besoins métier et ordonne le Product Backlog par valeur."
+    explanation: "Le PO définit et priorise le Product Backlog. Lever les obstacles = Scrum Master ; répartir le travail technique = Développeurs."
   },
   {
     id: "ag-q12",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Qu’est-ce que le Product Backlog ?",
+    question: "Qu'est-ce que le **Product Backlog** ?",
     choices: [
-      "La liste des tâches terminées",
-      "La liste ordonnée des besoins à réaliser pour améliorer le produit",
-      "Un rapport de fin de sprint",
-      "Un document de conception"
+      "Le sous-ensemble des tâches retenues uniquement pour le sprint en cours",
+      "La liste unique et ordonnée des besoins à réaliser pour améliorer le produit",
+      "L'historique des fonctionnalités déjà livrées et validées en Sprint Review",
+      "Le cahier des spécifications techniques figé en phase de cadrage"
     ],
     answer: [1],
-    explanation: "Le Product Backlog est la liste unique et priorisée de ce qu'il reste à faire pour améliorer le produit."
+    explanation: "Le **Product Backlog** est la liste vivante et ordonnée de tout ce qui reste à faire pour le produit (le sous-ensemble du sprint est le *Sprint Backlog*)."
   },
   {
     id: "ag-q13",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Qui ordonne le Product Backlog ?",
-    choices: ["Le Scrum Master", "Le Product Owner", "Le client", "Le chef de projet"],
+    question: "Qui a la responsabilité finale d'ordonner (prioriser) le Product Backlog ?",
+    choices: ["Le Scrum Master", "Le Product Owner", "Les développeurs par vote", "Le comité de pilotage"],
     answer: [1],
-    explanation: "Seul le **Product Owner** est responsable de l'ordre du Product Backlog."
+    explanation: "Le **Product Owner** reste l'unique responsable de l'ordre du Product Backlog, même s'il consulte l'équipe et les parties prenantes."
   },
   {
     id: "ag-q14",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Que signifie l’acronyme « KPI » ?",
-    choices: ["Key Performance Indicator", "Knowledge Process Index", "Key Project Item", "Known Project Indicator"],
-    answer: [0],
+    question: "Que signifie exactement l'acronyme **KPI** ?",
+    choices: [
+      "Key Project Integration",
+      "Key Performance Indicator",
+      "Knowledge Process Index",
+      "Key Priority Item"
+    ],
+    answer: [1],
     explanation: "**KPI = Key Performance Indicator** (Indicateur clé de performance)."
   },
   {
@@ -769,600 +838,657 @@ window.REVISION_DATA.qcm = [
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Que signifie l’acronyme « ROI » ?",
-    choices: ["Return On Investment", "Rate Of Innovation", "Return Of Interest", "Risk Of Implementation"],
-    answer: [0],
-    explanation: "**ROI = Return On Investment** (Retour sur investissement) : `(Gains − Coût) / Coût`."
+    question: "Que signifie exactement l'acronyme **ROI** ?",
+    choices: [
+      "Rate Of Iteration",
+      "Risk Of Implementation",
+      "Return On Investment",
+      "Return Of Indicator"
+    ],
+    answer: [2],
+    explanation: "**ROI = Return On Investment** (Retour sur investissement) = `(Gains − Coût) / Coût`."
   },
   {
     id: "ag-q16",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelle méthode agile repose sur un flux continu de tâches sans sprint obligatoire ?",
-    choices: ["Scrum", "Kanban", "XP", "SAFe"],
+    question: "Quelle approche agile organise le travail en **flux tiré continu** avec limite WIP, sans sprint obligatoire ?",
+    choices: ["Scrum", "Kanban", "Cycle en V", "SAFe"],
     answer: [1],
-    explanation: "**Kanban** fonctionne en flux tiré continu avec une limite WIP, sans sprint obligatoire."
+    explanation: "**Kanban** repose sur un flux continu et une limite de travail en cours (WIP), sans imposer de sprints."
   },
   {
     id: "ag-q17",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelle réunion Scrum sert à planifier le contenu et l’objectif du sprint ?",
-    choices: ["Sprint Planning", "Daily stand-up", "Sprint Review", "Backlog grooming"],
-    answer: [0],
-    explanation: "Le **Sprint Planning** fixe l'objectif et le plan du sprint."
+    question: "Quelle cérémonie Scrum sert à planifier l'objectif et le contenu du sprint qui démarre ?",
+    choices: ["Sprint Review", "Daily Scrum", "Sprint Planning", "Backlog Refinement"],
+    answer: [2],
+    explanation: "Le **Sprint Planning** fixe l'objectif du sprint et construit le Sprint Backlog."
   },
   {
     id: "ag-q18",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelle réunion Scrum permet de présenter le travail terminé aux parties prenantes ?",
-    choices: ["Sprint Review", "Sprint Retrospective", "Daily meeting", "Grooming"],
-    answer: [0],
-    explanation: "La **Sprint Review** présente l'incrément terminé aux parties prenantes."
+    question: "Quelle cérémonie Scrum permet d'inspecter l'incrément terminé avec les parties prenantes ?",
+    choices: ["Sprint Retrospective", "Sprint Review", "Sprint Planning", "Daily Scrum"],
+    answer: [1],
+    explanation: "La **Sprint Review** présente le produit terminé aux parties prenantes et recueille leurs retours."
   },
   {
     id: "ag-q19",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelle approche traditionnelle de gestion de projet est séquentielle ?",
-    choices: ["Cycle en V", "Scrum", "Kanban", "Lean"],
-    answer: [0],
-    explanation: "Le **Cycle en V** est séquentiel (conception en amont, puis phases de tests correspondantes en aval)."
+    question: "Quelle approche associe à chaque phase de conception descendante une phase de test remontante correspondante ?",
+    choices: ["Kanban", "Scrum", "Cycle en V", "Lean Startup"],
+    answer: [2],
+    explanation: "Le **Cycle en V** est une approche traditionnelle séquentielle où chaque étape de spécification/conception est vérifiée par son niveau de test symétrique."
   },
   {
     id: "ag-q20",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Quelle est la première étape d’un projet classique ?",
-    choices: ["Exécution", "Conception", "Cadrage", "Clôture"],
-    answer: [2],
-    explanation: "Le **cadrage** définit besoin, objectif, périmètre et contraintes avant de concevoir."
+    question: "Quelle est la toute première étape d'un projet avant même de concevoir la solution technique ?",
+    choices: ["La conception détaillée", "Le cadrage", "La planification PERT", "Le prototypage"],
+    answer: [1],
+    explanation: "Le **cadrage** précise besoin, objectif, périmètre et contraintes avant toute conception."
   },
   {
     id: "ag-q21",
     theme: "gestion",
     file: "qcm-agile",
     source: "QCM Agile",
-    question: "Dans Scrum, combien de temps dure typiquement un sprint ?",
-    choices: ["1 jour", "1 semaine", "2 à 4 semaines", "3 mois"],
-    answer: [2],
-    explanation: "Durée typique : **2 à 4 semaines**. La règle Scrum fixe la limite à **1 mois maximum** (1 semaine est donc aussi possible)."
+    question: "En Scrum, quelle est la durée **typique** la plus courante d'un sprint ?",
+    choices: ["1 à 3 jours", "2 à 4 semaines", "6 à 8 semaines", "1 trimestre"],
+    answer: [1],
+    explanation: "Durée typique : **2 à 4 semaines** (et la règle officielle Scrum fixe un plafond d'**1 mois maximum**)."
   },
 
   // =========================================================================
-  // 6. FICHE GESTION DE PROJET — 12 NOUVEAUX QCM CIBLÉS [file: "fiche-gestion"]
+  // 6. FICHE GESTION DE PROJET — 12 QCM AMBIGUS & CIBLÉS [file: "fiche-gestion"]
   // =========================================================================
   {
     id: "fgest-q1",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Laquelle de ces activités est un **projet** (et non une activité courante) ?",
+    question: "Parmi ces activités d'une bibliothèque universitaire, laquelle relève d'un **projet** (et non d'une activité courante) ?",
     choices: [
-      "Créer un nouveau service de réservation de salles avant la rentrée",
-      "Traiter les réservations de salles chaque matin toute l'année",
-      "Répondre chaque jour aux courriels de la bibliothèque"
+      "Valider chaque matin les demandes de salles soumises par les étudiants",
+      "Concevoir et mettre en place un nouveau portail de réservation avant la rentrée",
+      "Répondre chaque jour aux incidents de connexion sur le portail existant",
+      "Produire chaque fin de mois les statistiques d'occupation des salles"
     ],
-    answer: [0],
-    explanation: "Un projet est **temporaire** (début, fin, livrable précis). Traiter les réservations au quotidien est une activité courante répétitive."
+    answer: [1],
+    explanation: "Un projet est **temporaire** avec un résultat précis à livrer (créer le portail). Les autres tâches sont répétitives et continues (activités courantes)."
   },
   {
     id: "fgest-q2",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Quels sont les deux concepts fondamentaux de la gestion de projet cités dans la fiche ?",
+    question: "Quels sont les deux fondements historiques de la gestion de projet cités dans la fiche de révision ?",
     choices: [
+      "La priorisation MoSCoW et la matrice RACI",
       "La division du travail et la planification",
-      "Le codage et le marketing",
-      "Le recrutement et la comptabilité"
+      "Le cadrage budgétaire et le calcul du ROI",
+      "L'itération courte et la revue de code"
     ],
-    answer: [0],
-    explanation: "La **division du travail** répartit les tâches ; la **planification** coordonne leur ordre (PERT) et leurs délais (Gantt)."
+    answer: [1],
+    explanation: "Les deux fondements de la fiche sont : **division du travail** (répartir les tâches) et **planification** (coordonner ordre et délais)."
   },
   {
     id: "fgest-q3",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Quelle différence oppose un diagramme de **Gantt** et un réseau **PERT** ?",
+    question: "Comment distinguer précisément le rôle d'un **Gantt** et celui d'un réseau **PERT** ?",
     choices: [
-      "Le Gantt situe les tâches dans le temps (calendrier) ; le réseau PERT montre leurs dépendances",
-      "Le Gantt sert aux projets agiles ; le PERT sert uniquement aux bases de données",
-      "Le PERT affiche le budget ; le Gantt affiche les rôles RACI"
+      "Le Gantt met l'accent sur les dépendances ; le PERT positionne les tâches sur un calendrier",
+      "Le Gantt situe les tâches dans le temps (calendrier) ; le PERT met en évidence leurs dépendances",
+      "Le Gantt sert au suivi Agile en sprints ; le PERT sert exclusivement au Cycle en V",
+      "Le Gantt attribue les rôles RACI ; le PERT estime le ROI de chaque tâche"
     ],
-    answer: [0],
-    explanation: "Formule exacte de la fiche : « Le Gantt situe les tâches dans le temps ; le réseau PERT montre leurs dépendances. »"
+    answer: [1],
+    explanation: "Règle exacte de la fiche : le **Gantt** situe les tâches dans le temps ; le réseau **PERT** montre leurs **dépendances**."
   },
   {
     id: "fgest-q4",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Un service de réservation coûte 1 000 € et permet 1 300 € d'économies. Quel est son ROI ?",
-    choices: ["23 %", "30 %", "130 %"],
+    question: "Un service coûte 1 000 € à mettre en place et génère 1 300 € d'économies. Quel est son ROI ?",
+    choices: ["23,1 %", "30 %", "130 %", "300 %"],
     answer: [1],
-    explanation: "ROI = `(1 300 − 1 000) / 1 000 = 300 / 1 000 = 30 %`."
+    explanation: "Piège classique : on divise le **gain net** par le **coût** (et non par les gains !). `(1 300 − 1 000) / 1 000 = 300 / 1 000 = 30 %`."
   },
   {
     id: "fgest-q5",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Lequel de ces exemples est un **KPI** (indicateur clé de performance) ?",
+    question: "Lequel de ces éléments est un véritable **KPI** (Key Performance Indicator) ?",
     choices: [
-      "Le délai moyen pour obtenir une réponse à une demande de salle",
-      "La liste des classes UML du projet",
-      "Le nom du Product Owner"
+      "La règle métier imposant qu'une demande démarre « En attente »",
+      "Le délai moyen en heures pour obtenir une réponse à une demande de salle",
+      "La liste ordonnée des User Stories du Product Backlog",
+      "Le compte rendu de la dernière Rétrospective de sprint"
     ],
-    answer: [0],
-    explanation: "Un KPI est un indicateur mesurable qui suit la progression vers un objectif concret (ex: délai moyen de réponse)."
+    answer: [1],
+    explanation: "Un KPI est une métrique chiffrée qui mesure la progression vers un objectif concret (ici le délai moyen de réponse)."
   },
   {
     id: "fgest-q6",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "En Scrum, un sprint d'une semaine est-il autorisé par la règle officielle ?",
+    question: "Une équipe Scrum choisit de faire des sprints d'une semaine. Que dit la règle officielle Scrum ?",
     choices: [
-      "Oui, car la règle Scrum fixe un plafond d'un mois maximum (même si 2 à 4 semaines est la durée typique)",
-      "Non, un sprint doit obligatoirement durer exactement 3 semaines",
-      "Non, 1 semaine est réservé à Kanban"
+      "C'est interdit : un sprint doit durer au minimum 2 semaines",
+      "C'est réservé à Kanban et incompatible avec les 4 cérémonies Scrum",
+      "C'est parfaitement valide : la règle Scrum impose 1 mois maximum (1 semaine est donc possible)",
+      "C'est autorisé uniquement pour le tout premier sprint de cadrage"
     ],
-    answer: [0],
-    explanation: "Nuance explicite de la Fiche Gestion de projet : la durée typique est 2 à 4 semaines, mais la règle Scrum est **un mois maximum**, donc 1 semaine est parfaitement valide."
+    answer: [2],
+    explanation: "2 à 4 semaines est la durée *typique*, mais la règle Scrum est **un mois maximum** : un sprint d'1 semaine est donc tout à fait conforme."
   },
   {
     id: "fgest-q7",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Sur quoi porte l'engagement pris en début de sprint par l'équipe Scrum ?",
+    question: "En Scrum, sur quoi porte exactement l'engagement pris par l'équipe pour le sprint ?",
     choices: [
-      "Sur l'objectif du sprint (défini ensemble par toute l'équipe Scrum), pas sur une liste de tâches figée",
-      "Sur le nombre exact de lignes de code à écrire",
-      "Sur une promesse personnelle du Scrum Master au client"
+      "Sur une liste figée de tâches techniques qu'il est interdit de modifier pendant le sprint",
+      "Sur l'objectif du sprint (défini ensemble par toute l'équipe Scrum), et non sur une liste figée",
+      "Sur un engagement individuel pris par chaque développeur devant le Product Owner",
+      "Sur la livraison intégrale du Product Backlog avant la fin du mois"
     ],
-    answer: [0],
-    explanation: "Toute l'équipe Scrum définit ensemble l'**objectif du sprint** : l'engagement porte sur cet objectif, et le plan de tâches peut s'adapter en cours de sprint."
+    answer: [1],
+    explanation: "Toute l'équipe Scrum définit ensemble l'**objectif du sprint** : c'est lui qui constitue l'engagement, le plan détaillé pouvant s'adapter."
   },
   {
     id: "fgest-q8",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "À qui s'adresse le Daily Scrum de 15 minutes ?",
+    question: "Quel est le véritable objectif du **Daily Scrum** (15 minutes chaque jour ouvré) ?",
     choices: [
-      "Aux développeurs, pour faire le point sur leur progression et adapter leur plan du jour (ce n'est pas un compte rendu au chef)",
-      "Au client, pour lui facturer les heures passées",
-      "Uniquement au Product Owner et au Scrum Master"
+      "Faire un compte rendu individuel d'avancement au Product Owner ou au manager",
+      "Permettre aux développeurs d'inspecter leur progression et d'adapter leur plan du jour",
+      "Présenter les écrans terminés aux utilisateurs finaux pour valider le besoin",
+      "Réordonner le Product Backlog et estimer les nouvelles User Stories"
     ],
-    answer: [0],
-    explanation: "Le Daily Scrum est un point de synchronisation des développeurs pour ajuster leur journée vers l'objectif du sprint — jamais un reporting hiérarchique."
+    answer: [1],
+    explanation: "Le Daily Scrum sert aux développeurs pour se synchroniser et adapter leur plan quotidien — ce n'est pas un reporting au chef."
   },
   {
     id: "fgest-q9",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Dans le cadrage d'un projet, à quoi sert le **périmètre** (ex. « sans gérer de paiement ») ?",
+    question: "Dans l'énoncé de cadrage « Permettre aux étudiants de réserver une salle avant la rentrée, sans gérer de paiement », que précise « sans gérer de paiement » ?",
     choices: [
-      "Délimiter clairement ce qui est inclus et ce qui est exclu du projet pour éviter les dérives",
-      "Mesurer la surface en mètres carrés des bureaux de l'équipe",
-      "Remplacer la phase de tests"
+      "Un indicateur clé de performance (KPI)",
+      "Une limite de périmètre (exclusion explicite du projet)",
+      "Une dépendance bloquante du réseau PERT",
+      "Un incident déjà constaté lors de la phase de conception"
     ],
-    answer: [0],
-    explanation: "Le cadrage fixe besoin, objectif, **périmètre** (inclus/exclu) et contraintes avant de concevoir — ce qui permet ensuite de rejeter les ajouts hors périmètre (comme la caution dans SallesCampus !)."
+    answer: [1],
+    explanation: "Le cadrage définit besoin, objectif, **périmètre** (ce qui est inclus ET exclu) et contraintes afin d'éviter les dérives hors sujet."
   },
   {
     id: "fgest-q10",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Quelle affirmation sur l'approche **Agile** est VRAIE ?",
+    question: "Quelle proposition décrit le plus fidèlement ce qu'est l'approche **Agile** ?",
     choices: [
-      "C'est une famille d'approches structurées avec planification adaptative, et non une absence de plan",
-      "L'Agile interdit toute documentation et toute planification",
-      "L'Agile est le nom d'un logiciel de tickets"
+      "Une méthode unique imposant des sprints de 2 semaines sans aucune planification",
+      "Une famille d'approches livrant par petits incréments avec retours fréquents et planification adaptative",
+      "Une variante accélérée du Cycle en V où la phase de tests est supprimée",
+      "Un outil logiciel permettant de remplacer les réunions d'équipe par un tableau Kanban"
     ],
-    answer: [0],
-    explanation: "La fiche insiste : « C'est une famille d'approches, pas une absence de plan. »"
+    answer: [1],
+    explanation: "L'Agile est une **famille d'approches** (Scrum, Kanban, XP…) guidée par le Manifeste Agile ; ce n'est jamais une absence de plan."
   },
   {
     id: "fgest-q11",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "Pendant un sprint, le Product Owner veut imposer à chaque développeur quelle tâche précise il doit coder aujourd'hui. Est-ce son rôle ?",
+    question: "Au milieu d'un sprint, le Product Owner assigne nominativement chaque tâche technique aux développeurs. Que dit Scrum ?",
     choices: [
-      "Non : le PO ordonne le Product Backlog par priorité, mais ce sont les développeurs qui organisent la réalisation",
-      "Oui, le PO est le chef hiérarchique des développeurs",
-      "Oui, mais uniquement pendant la Rétrospective"
+      "C'est son rôle puisqu'il est responsable de la valeur livrée à la fin du sprint",
+      "Ce n'est pas son rôle : le PO ordonne le Product Backlog, mais les développeurs s'organisent eux-mêmes",
+      "C'est autorisé uniquement si le Scrum Master valide l'attribution au Daily Scrum",
+      "C'est le rôle du Scrum Master de distribuer les tâches individuelles aux développeurs"
     ],
-    answer: [0],
-    explanation: "La fiche précise : le PO clarifie les besoins et ordonne le Product Backlog ; **il ne distribue pas les tâches à chacun**."
+    answer: [1],
+    explanation: "Ni le PO ni le Scrum Master ne distribuent les tâches individuelles : les développeurs sont auto-organisés pour réaliser le travail."
   },
   {
     id: "fgest-q12",
     theme: "gestion",
     file: "fiche-gestion",
     source: "Fiche Gestion de projet",
-    question: "« La prochaine fois, faisons relire la maquette avant de construire l'écran. » Dans quel rendez-vous Scrum prend-on ce type de décision ?",
-    choices: ["La Rétrospective", "La Sprint Review", "Le Daily Scrum"],
-    answer: [0],
-    explanation: "C'est l'exemple exact de la fiche pour la **Rétrospective** : améliorer concrètement la façon de travailler de l'équipe."
+    question: "« La prochaine fois, faisons relire la maquette avant de coder l'écran. » À quel rendez-vous Scrum correspond cette décision ?",
+    choices: ["Sprint Planning", "Sprint Review", "Rétrospective", "Daily Scrum"],
+    answer: [2],
+    explanation: "Améliorer la façon de travailler de l'équipe = **Rétrospective** (alors que tester/ajuster le produit avec les utilisateurs = Sprint Review)."
   },
 
   // =========================================================================
-  // 7. AIDE-MÉMOIRE UML PDF (21 QCM) [file: "aide-uml"]
+  // 7. AIDE-MÉMOIRE UML PDF (21 QCM — pièges serrés) [file: "aide-uml"]
   // =========================================================================
   {
     id: "uml-q1",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de cas d’utilisation, dans quel sens pointe la flèche `«include»` ?",
+    question: "Dans un diagramme de cas d'utilisation, dans quel sens exact pointe la flèche `«include»` ?",
     choices: [
-      "Du comportement inclus vers le cas de base",
-      "Du cas de base vers le comportement nécessaire qu’il inclut",
-      "De l’acteur vers le système"
+      "Du comportement inclus vers le cas de base qui en a besoin",
+      "Du cas de base vers le comportement nécessaire qu'il inclut",
+      "De l'acteur principal vers le cas inclus obligatoire",
+      "Dans les deux sens lorsque les deux cas sont indispensables"
     ],
     answer: [1],
-    explanation: "`«include»` : **Base ──► Inclus**. Le cas de base inclut nécessairement le sous-comportement."
+    explanation: "`«include»` : **Base ──► Inclus** (le cas de base appelle systématiquement le comportement inclus)."
   },
   {
     id: "uml-q2",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de cas d’utilisation, dans quel sens pointe la flèche `«extend»` ?",
+    question: "Dans un diagramme de cas d'utilisation, dans quel sens exact pointe la flèche `«extend»` ?",
     choices: [
-      "Du cas de base vers le comportement optionnel",
-      "Du comportement supplémentaire (optionnel) vers le cas de base",
-      "Entre deux acteurs uniquement"
+      "Du cas de base vers le comportement supplémentaire optionnel",
+      "Du comportement supplémentaire optionnel vers le cas de base",
+      "De l'acteur secondaire vers le comportement supplémentaire",
+      "Du cas inclus obligatoire vers le cas optionnel"
     ],
     answer: [1],
-    explanation: "`«extend»` pointe à l'inverse de `«include»` : **Extension ──► Base** (le cas de base peut fonctionner seul)."
+    explanation: "`«extend»` pointe à l'inverse de `«include»` : **Extension ──► Base**. Le cas de base fonctionne seul ; l'extension vient s'y greffer sous condition."
   },
   {
     id: "uml-q3",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de cas d’utilisation, que signifie un trait plein entre un acteur et un cas ?",
+    question: "Dans un diagramme de cas d'utilisation, que signifie un trait plein entre un acteur et une ellipse ?",
     choices: [
-      "Un ordre chronologique d’exécution",
-      "Une simple participation de l’acteur à ce cas, sans notion d’ordre",
-      "Une relation d’héritage"
+      "L'ordre chronologique dans lequel l'acteur exécute les étapes",
+      "La participation de l'acteur à ce cas d'utilisation, sans notion d'ordre",
+      "Une dépendance obligatoire de type `«include»` entre l'acteur et le système",
+      "Une généralisation indiquant que l'acteur hérite du cas d'utilisation"
     ],
     answer: [1],
-    explanation: "L'association relie un acteur au cas auquel il participe. Elle ne donne jamais d'ordre chronologique."
+    explanation: "L'association acteur–cas indique uniquement une participation, jamais une séquence temporelle."
   },
   {
     id: "uml-q4",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme d’activité, quelle différence sépare le losange de la barre noire épaisse ?",
+    question: "Dans un diagramme d'activité, quelle opposition logique sépare le **losange** et la **barre noire épaisse** ?",
     choices: [
-      "Losange = OU (décision / fusion) ; Barre noire = ET (parallélisme fork / synchronisation join)",
-      "Losange = ET (parallélisme) ; Barre noire = OU (choix exclusif)",
-      "Ils sont interchangeables en UML"
+      "Losange = ET (parallélisme / synchronisation) ; Barre noire = OU (décision / fusion)",
+      "Losange = OU (décision / fusion) ; Barre noire = ET (fourche fork / synchronisation join)",
+      "Losange = début/fin de branche ; Barre noire = séparation entre couloirs",
+      "Losange = boucle sur soi ; Barre noire = condition de garde obligatoire"
     ],
-    answer: [0],
-    explanation: "**Losange = OU** (choix exclusif ou regroupement alternatif) ; **Barre noire = ET** (parallélisme fork / attente de toutes les branches join)."
+    answer: [1],
+    explanation: "Repère absolu : **Losange = OU** (1 branche parmi plusieurs) ; **Barre noire = ET** (toutes les branches en parallèle ou synchronisées)."
   },
   {
     id: "uml-q5",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme d’activité, que fait un losange de FUSION (plusieurs entrées, une sortie) ?",
+    question: "Dans un diagramme d'activité, comment se comporte un **losange de fusion** (plusieurs entrées, une sortie) ?",
     choices: [
-      "Il bloque tant que toutes les branches entrantes ne sont pas arrivées",
-      "Il réunit des chemins alternatifs : une seule branche entrante suffit pour continuer",
-      "Il effectue un nouveau test conditionnel"
+      "Il attend l'arrivée de toutes les branches entrantes avant de poursuivre",
+      "Il évalue une nouvelle condition booléenne avant de laisser passer le flux",
+      "Il rassemble des chemins alternatifs : une seule branche entrante suffit pour continuer",
+      "Il duplique le flux entrant vers tous les couloirs voisins"
     ],
-    answer: [1],
-    explanation: "Une **fusion (OU)** laisse passer dès qu'un chemin alternatif arrive, sans attendre les autres branches."
+    answer: [2],
+    explanation: "La **fusion** (losange, OU) ne teste rien et n'attend pas les autres chemins : dès qu'une branche alternative arrive, le flux continue (contrairement au `join` en barre noire)."
   },
   {
     id: "uml-q6",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Comment lit-on l’étiquette d’une transition : `retour [réservation en attente] / notifier le lecteur` ?",
+    question: "Comment décomposer l'étiquette de transition `retour [réservation en attente] / notifier le lecteur` ?",
     choices: [
       "action [événement] / garde",
+      "garde [action] / événement",
       "événement [garde] / effet (action)",
-      "état [transition] / objet"
+      "état [garde] / événement"
     ],
-    answer: [1],
-    explanation: "Formule exacte : **`événement [garde] / action`**."
+    answer: [2],
+    explanation: "Syntaxe UML invariable : **`événement [garde] / action`**."
   },
   {
     id: "uml-q7",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme d’états-transitions, laquelle de ces formulations désigne un ÉTAT (et non une action) ?",
-    choices: ["Prêter le livre", "En prêt", "Vérifier le créneau"],
+    question: "Dans un diagramme d'états-transitions d'un livre, quel libellé convient réellement pour un **état** ?",
+    choices: ["Prêter le livre", "En prêt", "Enregistrer le retour", "Notifier le lecteur"],
     answer: [1],
-    explanation: "« En prêt » est une situation durable (**état**) ; « prêter » ou « vérifier » sont des **actions**."
+    explanation: "Un **état** est une situation durable (`En prêt`, `Disponible`). Un verbe à l'infinitif (`Prêter`, `Enregistrer`, `Notifier`) décrit une action."
   },
   {
     id: "uml-q8",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de classes, que représente un losange NOIR côté « tout » (`Commande ◆── Ligne`) ?",
+    question: "Dans un diagramme de classes, que traduit un **losange noir** placé du côté du tout (`Commande ◆── Ligne`) ?",
     choices: [
-      "Une agrégation partagée : les parties survivent indépendamment",
-      "Une composition : les parties encore rattachées disparaissent avec le tout",
-      "Une généralisation (héritage)"
+      "Une agrégation : les parties peuvent exister indépendamment du tout",
+      "Une généralisation : la classe côté losange hérite de l'autre classe",
+      "Une composition : les parties encore rattachées disparaissent si le tout est détruit",
+      "Une association orientée indiquant la multiplicité `1..*`"
     ],
-    answer: [1],
-    explanation: "**Losange noir = Composition** (les parties disparaissent avec le tout). **Losange blanc = Agrégation** (indépendantes)."
+    answer: [2],
+    explanation: "**Losange noir = Composition** (dépendance forte de cycle de vie). **Losange blanc = Agrégation** (parties indépendantes)."
   },
   {
     id: "uml-q9",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de classes : `Client [1] ──── [0..*] Commande`. Comment lire cette multiplicité ?",
+    question: "On lit `Client  1 ──── 0..*  Commande`. Quelle phrase traduit exactement ces multiplicités ?",
     choices: [
-      "Une Commande peut avoir 0 ou plusieurs Clients, et un Client a exactement 1 Commande",
+      "Un Client est associé à exactement 1 Commande ; une Commande peut avoir 0 ou plusieurs Clients",
       "Un Client peut avoir 0, 1 ou plusieurs Commandes ; chaque Commande appartient à exactement 1 Client",
-      "Il y a exactement 1 Client dans toute la base de données"
+      "Un Client a au moins 1 Commande ; une Commande peut exister sans Client",
+      "Il existe exactement 1 Client pour l'ensemble des Commandes du système"
     ],
     answer: [1],
-    explanation: "Pour UN objet à une extrémité, on lit toujours le nombre écrit **à l'autre bout** !"
+    explanation: "Pour UN objet d'un côté, on lit toujours la multiplicité écrite **à l'autre extrémité** : 1 `Client` → `0..*` `Commande` ; 1 `Commande` → `1` `Client`."
   },
   {
     id: "uml-q10",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Quelle différence fondamentale existe entre un diagramme de classes et un diagramme d’objets ?",
+    question: "Quelle différence sépare un diagramme de **classes** et un diagramme d'**objets** ?",
     choices: [
-      "Classes = règle générale (types/attributs) ; Objets = instances concrètes soulignées (`l1 : Livre`) avec valeurs à un instant précis",
-      "Classes = Java uniquement ; Objets = SQL uniquement",
-      "Objets = lignes de vie temporelles"
+      "Le diagramme de classes représente la dynamique temporelle ; le diagramme d'objets représente les attributs typés",
+      "Le diagramme de classes donne la règle générale (types, opérations, multiplicités) ; le diagramme d'objets montre des instances concrètes soulignées avec leurs valeurs à un instant précis",
+      "Le diagramme de classes contient uniquement des interfaces ; le diagramme d'objets contient les classes concrètes",
+      "Le diagramme d'objets remplace les associations par des flèches de séquence pointillées"
     ],
-    answer: [0],
-    explanation: "Classe = règle générale ; Objet = exemple concret souligné (`l1 : Livre`) avec valeurs concrètes (`titre = \"Dune\"`)."
+    answer: [1],
+    explanation: "Classe = règle générale (`Livre`, `titre : Texte`). Objet = exemple concret à un instant t (`l1 : Livre` souligné, `titre = \"Dune\"`)."
   },
   {
     id: "uml-q11",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de séquence, comment reconnaît-on un appel SYNCHRONE ?",
+    question: "Dans un diagramme de séquence, comment identifie-t-on un **appel synchrone** ?",
     choices: [
-      "Flèche en pointillés",
-      "Trait plein et pointe triangulaire PLEINE (l’appelant attend la fin de l’appel)",
-      "Trait plein et pointe OUVERTE (l’émetteur continue sans attendre)"
+      "Flèche en trait plein à pointe ouverte : l'appelant continue sans attendre",
+      "Flèche en pointillés à pointe ouverte : réponse renvoyée à l'appelant",
+      "Flèche en trait plein à pointe triangulaire pleine : l'appelant attend la fin de l'appel",
+      "Flèche en pointillés à pointe pleine : création d'une nouvelle ligne de vie"
     ],
-    answer: [1],
-    explanation: "Trait plein + pointe pleine = synchrone (bloquant). Pointe ouverte = asynchrone. Pointillés = retour."
+    answer: [2],
+    explanation: "Trait plein + **pointe pleine** = appel synchrone (bloquant). Pointe ouverte = asynchrone. Pointillés = retour."
   },
   {
     id: "uml-q12",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de séquence, à quoi sert le cadre nommé `alt` séparé par une ligne pointillée horizontale ?",
+    question: "Dans un diagramme de séquence, que modélise un cadre **`alt`** séparé horizontalement par des pointillés ?",
     choices: [
-      "À répéter une boucle",
-      "À représenter des scénarios alternatifs exclusifs selon des gardes [condition]",
-      "À exécuter deux participants en parallèle"
+      "Une répétition de messages tant qu'une garde reste vraie",
+      "Des échanges exécutés en parallèle par deux participants",
+      "Des scénarios alternatifs exclusifs choisis selon des gardes `[condition]`",
+      "Un sous-ensemble de messages optionnels toujours exécutés à la fin"
     ],
-    answer: [1],
-    explanation: "Le fragment `alt` découpe en alternatives exclusives : une seule branche s'exécute selon la garde."
+    answer: [2],
+    explanation: "Le fragment `alt` découpe en alternatives mutuellement exclusives (une seule branche est suivie selon la garde)."
   },
   {
     id: "uml-q16",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme d’activité, que signifie un cercle contenant une croix (⊗) par opposition à un disque noir cerclé (◉) ?",
+    question: "Dans un diagramme d'activité, quelle nuance sépare un cercle barré d'une croix (⊗) et un disque noir cerclé (◉) ?",
     choices: [
-      "Le cercle avec croix termine uniquement le flux qui l’atteint ; le disque cerclé met fin à toute l’activité",
-      "Le cercle avec croix signifie une erreur système fatale",
-      "Ils signifient exactement la même chose"
+      "Le cercle barré indique une erreur de garde ; le disque cerclé indique une fin normale",
+      "Le cercle barré termine uniquement le flux qui l'atteint ; le disque cerclé met fin à toute l'activité",
+      "Le disque cerclé termine un seul flux ; le cercle barré arrête l'activité entière",
+      "Le cercle barré sert à synchroniser deux branches avant le disque cerclé"
     ],
-    answer: [0],
-    explanation: "Disque noir cerclé = fin de l'activité entière ; cercle avec croix = fin du seul flux courant."
+    answer: [1],
+    explanation: "Nœud final de flux (⊗) = arrête seulement cette branche ; nœud final d'activité (◉) = arrête toute l'activité."
   },
   {
     id: "auml-q1",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme d'états-transitions, que représente une **transition sur soi** (flèche qui revient au même état) ?",
+    question: "Dans un diagramme d'états-transitions, que traduit une **transition sur soi** (flèche revenant sur le même état) ?",
     choices: [
-      "Un événement peut déclencher un effet (action) sans faire passer l'objet dans un autre état",
-      "Une erreur de dessin à corriger obligatoirement",
-      "La suppression immédiate de l'objet"
+      "L'état est bloqué et aucune autre transition ne pourra plus en sortir",
+      "Un événement peut déclencher un effet (action) tout en laissant l'objet dans le même état",
+      "L'objet passe brièvement par l'état initial avant de revenir",
+      "La garde associée à cette transition est fausse en permanence"
     ],
-    answer: [0],
-    explanation: "Une transition sur soi exécute une action lors d'un événement tout en laissant l'objet dans le même état (ex: le robot tondeuse évite un obstacle et reste en `Tonte aléatoire`)."
+    answer: [1],
+    explanation: "Une transition sur soi exécute un effet (ex: changer de direction devant un obstacle) sans quitter l'état courant."
   },
   {
     id: "auml-q2",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme d'activité, à quoi servent les **couloirs** (swimlanes) ?",
+    question: "À quoi servent exactement les **couloirs** (swimlanes) dans un diagramme d'activité ?",
     choices: [
-      "Regrouper les actions réalisées par un même rôle, acteur ou service",
-      "Indiquer la durée en secondes de chaque étape",
-      "Séparer les attributs et les méthodes d'une classe"
+      "À séparer les scénarios alternatifs exclusifs comme un cadre `alt`",
+      "À regrouper visuellement les actions réalisées par un même rôle, acteur ou service",
+      "À indiquer la chronologie exacte en secondes de chaque étape",
+      "À distinguer les actions synchrones des actions asynchrones"
     ],
-    answer: [0],
-    explanation: "Les couloirs organisent visuellement les responsabilités (qui réalise quelles actions dans le processus)."
+    answer: [1],
+    explanation: "Les couloirs organisent le diagramme d'activité par responsabilité (qui exécute quelles actions)."
   },
   {
     id: "auml-q3",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Que signifie la multiplicité `1..*` sur un diagramme de classes ?",
-    choices: ["Zéro ou un", "Au moins un (1 ou plusieurs)", "Exactement un"],
-    answer: [1],
-    explanation: "Rappel des 4 multiplicités : `1` (exactement un), `0..1` (zéro ou un), `0..*` (zéro ou plusieurs), `1..*` (**au moins un**)."
+    question: "Que signifie la multiplicité **`1..*`** sur une association de diagramme de classes ?",
+    choices: [
+      "Zéro ou un",
+      "Zéro, un ou plusieurs",
+      "Au moins un (un ou plusieurs)",
+      "Exactement un"
+    ],
+    answer: [2],
+    explanation: "Les 4 multiplicités de l'aide-mémoire : `1` (exactement un), `0..1` (zéro ou un), `0..*` (zéro ou plusieurs), `1..*` (**au moins un**)."
   },
   {
     id: "auml-q4",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de classes, que représente un losange BLANC du côté du « tout » (`Équipe ◇── Joueur`) ?",
+    question: "Dans un diagramme de classes, que traduit un **losange blanc** du côté du tout (`Équipe ◇── Joueur`) ?",
     choices: [
+      "Une composition : supprimer l'équipe entraîne la suppression des joueurs",
       "Une agrégation : les parties (Joueurs) peuvent exister indépendamment du tout (Équipe)",
-      "Une composition : supprimer l'équipe supprime les joueurs",
-      "Un héritage : un Joueur est une Équipe"
+      "Une généralisation : un Joueur est une spécialisation d'Équipe",
+      "Une dépendance temporaire valable uniquement dans un diagramme d'objets"
     ],
-    answer: [0],
-    explanation: "**Losange blanc = Agrégation** : les parties peuvent continuer d'exister indépendamment du tout."
+    answer: [1],
+    explanation: "**Losange blanc = Agrégation** (lien tout/partie faible : les parties survivent indépendamment du tout)."
   },
   {
     id: "auml-q5",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de séquence, que représente une flèche en trait plein à **pointe ouverte** ?",
+    question: "Dans un diagramme de séquence, que représente une flèche en **trait plein avec pointe ouverte** ?",
     choices: [
-      "Un message asynchrone : l'émetteur peut continuer sans attendre la réponse",
-      "Un appel synchrone bloquant",
-      "Un message de retour"
+      "Un message de retour vers l'appelant",
+      "Un appel synchrone où l'appelant attend la réponse",
+      "Un message asynchrone : l'émetteur peut continuer sans attendre",
+      "Un auto-appel exécuté sur la même ligne de vie"
     ],
-    answer: [0],
-    explanation: "Trait plein + **pointe ouverte** = message **asynchrone** (l'émetteur n'est pas bloqué)."
+    answer: [2],
+    explanation: "Trait plein + **pointe ouverte** = message **asynchrone**. (Pointe pleine = synchrone ; pointillés = retour)."
   },
   {
     id: "auml-q6",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de séquence, dans quel sens lit-on l'écoulement du temps ?",
-    choices: ["De haut en bas le long des lignes de vie en pointillés", "De gauche à droite uniquement", "De bas en haut"],
-    answer: [0],
-    explanation: "Les participants sont en haut et le temps s'écoule **de haut en bas** le long des pointillés verticaux (lignes de vie)."
+    question: "Dans un diagramme de séquence, comment se lit l'écoulement du temps et que marque un rectangle vertical étroit sur une ligne ?",
+    choices: [
+      "De gauche à droite ; le rectangle marque la frontière du système",
+      "De haut en bas le long des pointillés ; le rectangle marque une période d'activation (prise en charge d'une opération)",
+      "De haut en bas ; le rectangle marque uniquement une période d'attente inactive",
+      "Du centre vers les bords ; le rectangle marque une création d'objet"
+    ],
+    answer: [1],
+    explanation: "Le temps s'écoule **de haut en bas** le long des lignes de vie pointillées, et le rectangle vertical étroit représente une **activation**."
   },
   {
     id: "auml-q7",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme de cas d'utilisation, où place-t-on les acteurs par rapport à la frontière du système (le rectangle nommé) ?",
+    question: "Concernant la frontière du système (rectangle nommé) dans un diagramme de cas d'utilisation :",
     choices: [
-      "Toujours à l'EXTÉRIEUR du rectangle ; les cas d'utilisation restent à l'INTÉRIEUR",
-      "À l'intérieur du rectangle avec les ellipses",
-      "Uniquement en bas du diagramme"
+      "Les acteurs humains sont dehors, mais les autres systèmes externes se placent dedans",
+      "Tous les acteurs (personnes, organisations ou autres systèmes) restent dehors ; seuls les cas sont dedans",
+      "Les cas `«extend»` se placent dehors car ils sont optionnels",
+      "Le rectangle délimite uniquement les écrans de l'interface graphique"
     ],
-    answer: [0],
-    explanation: "Règle absolue : un acteur est un rôle **extérieur** au système (dehors), tandis que les cas d'utilisation sont les services fournis par le système (dedans)."
+    answer: [1],
+    explanation: "Tout acteur — humain, organisation ou **autre système** — est extérieur au système modélisé et reste hors du rectangle ; tous les cas sont dedans."
   },
   {
     id: "auml-q8",
     theme: "uml",
     file: "aide-uml",
     source: "Aide-mémoire UML",
-    question: "Dans un diagramme d'activité, que fait une barre noire de **synchronisation (join)** (plusieurs entrées, une sortie) ?",
+    question: "Dans un diagramme d'activité, quel est le comportement par défaut d'une barre noire de **synchronisation (join)** (plusieurs entrées, une sortie) ?",
     choices: [
-      "Elle attend par défaut la fin de TOUTES les branches entrantes avant de continuer (ET)",
-      "Elle continue dès que la première branche arrive (OU)",
-      "Elle duplique le flux en deux branches parallèles"
+      "Elle laisse passer le flux dès que la première branche entrante arrive",
+      "Elle attend que toutes les branches entrantes soient arrivées avant de continuer",
+      "Elle choisit une seule branche entrante selon une garde `[condition]`",
+      "Elle lance en parallèle toutes les branches situées après elle"
     ],
-    answer: [0],
-    explanation: "**Join (ET)** synchronise : il attend par défaut toutes les branches entrantes. C'est le **Fork** qui ouvre les branches en parallèle, et la **Fusion** (losange) qui n'en attend qu'une."
+    answer: [1],
+    explanation: "**Join (ET)** synchronise : par défaut il attend **toutes** les branches entrantes. (Une seule suffit = losange **Fusion** ; lancer en parallèle = **Fork**)."
   },
 
   // =========================================================================
-  // 8. RÉVISION UML & CORRIGÉ (10 QCM) [file: "revision-uml"]
+  // 8. RÉVISION UML & CORRIGÉ (10 QCM — subtils) [file: "revision-uml"]
   // =========================================================================
   {
     id: "uml-q13",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Quel diagramme UML choisir pour montrer QUI appelle QUI, dans quel ordre et QUI répond ?",
-    choices: ["Diagramme d’activité", "Diagramme de séquence", "Diagramme de cas d’utilisation"],
+    question: "Pourquoi choisir un **diagramme de séquence** plutôt qu'un **diagramme d'activité** ?",
+    choices: [
+      "Pour représenter les étapes d'un processus métier avec leurs décisions et branches parallèles",
+      "Pour montrer qui appelle qui entre participants, dans quel ordre et qui renvoie une réponse",
+      "Pour décrire les types d'objets du domaine et leurs cardinalités",
+      "Pour suivre les changements d'état internes d'un unique objet au fil des événements"
+    ],
     answer: [1],
-    explanation: "Le **diagramme de séquence** montre les échanges entre participants. Le diagramme d'activité sert plutôt au cheminement d'un dossier avec décisions/branches."
+    explanation: "**Séquence** = échanges de messages entre participants (qui appelle qui, ordre, réponses). **Activité** = cheminement d'étapes, décisions et branches d'un processus."
   },
   {
     id: "uml-q14",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Quel diagramme UML choisir pour suivre le cycle de vie d’UN MÊME objet (ex : Demande ou Robot tondeuse) au fil des événements ?",
-    choices: ["Diagramme d’états-transitions", "Diagramme de classes", "Diagramme de cas d’utilisation"],
-    answer: [0],
-    explanation: "Le **diagramme d'états-transitions** suit une même entité et les événements qui changent son état."
+    question: "Pour modéliser les différentes situations successives d'un **même objet** (ex. un robot tondeuse ou une demande) face aux événements, quel diagramme est le plus adapté ?",
+    choices: [
+      "Diagramme d'activité",
+      "Diagramme d'objets",
+      "Diagramme d'états-transitions",
+      "Diagramme de cas d'utilisation"
+    ],
+    answer: [2],
+    explanation: "Le **diagramme d'états-transitions** suit le cycle de vie d'une même entité et les événements qui la font changer d'état."
   },
   {
     id: "uml-q15",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Dans un diagramme de classes, vers où pointe le triangle vide de la généralisation (héritage) ?",
+    question: "Dans un diagramme de classes, que faut-il retenir sur le triangle vide de la généralisation (`Roman ──▷ Livre`) ?",
     choices: [
-      "Vers la sous-classe (classe spécialisée)",
-      "Vers la super-classe (classe générale : ex. Roman ──▷ Livre)",
-      "Indifféremment dans les deux sens"
+      "C'est un type particulier d'association qui pointe vers la sous-classe",
+      "C'est une généralisation (héritage, et non une association) dont le triangle vide pointe vers la classe générale",
+      "C'est une agrégation partagée dont le triangle pointe vers les parties",
+      "Il indique qu'un Livre contient plusieurs Romans"
     ],
     answer: [1],
-    explanation: "Le triangle vide pointe toujours vers la classe générale : `Roman ──▷ Livre` (« un Roman est un Livre »). Et rappel du corrigé : l'héritage est une **généralisation**, pas une association !"
+    explanation: "Double précision du corrigé : le triangle vide pointe vers la **classe générale** (`Livre`), et l'héritage est une **généralisation**, pas une association."
   },
   {
     id: "ruml-q1",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Qu'est-ce qu'UML exactement ?",
+    question: "Quelle définition d'UML est strictement exacte selon le corrigé officiel ?",
     choices: [
+      "Une méthode agile de conduite de projet complémentaire de Scrum",
       "Un langage graphique de modélisation (ni une méthode de gestion de projet, ni un langage de programmation)",
-      "Une méthode agile concurrente de Scrum",
-      "Un langage de programmation compilé orienté objet"
+      "Un standard de conception exclusivement réservé aux bases de données relationnelles",
+      "Un langage de programmation visuel permettant de générer directement l'interface utilisateur"
     ],
-    answer: [0],
-    explanation: "UML (*Unified Modeling Language*) est uniquement un langage graphique de modélisation permettant de partager une compréhension commune du système."
+    answer: [1],
+    explanation: "UML (*Unified Modeling Language*) est uniquement un **langage graphique de modélisation** permettant de décrire un système sous plusieurs angles."
   },
   {
     id: "ruml-q2",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Dans le diagramme de séquence « Envoyer un courriel », quel élément n'est PAS représenté (piège de sur-interprétation) ?",
+    question: "Dans le diagramme de séquence « Envoyer un courriel », quelle nuance critique le corrigé souligne-t-il sur le but global ?",
     choices: [
-      "Un serveur de messagerie externe (SMTP) et la livraison effective au destinataire",
-      "Le navigateur de l'utilisateur",
-      "La vérification des données par le serveur"
+      "Le diagramme montre uniquement la validation côté navigateur sans serveur",
+      "Le diagramme montre la soumission, l'enregistrement en base et une confirmation, mais ni serveur mail externe ni livraison au destinataire",
+      "Le diagramme représente l'envoi asynchrone au serveur SMTP mais pas l'enregistrement en base",
+      "Le cadre `alt` permet d'enregistrer les données en base même en cas d'erreur"
     ],
-    answer: [0],
-    explanation: "Le corrigé officiel souligne ce point clé : le diagramme montre l'enregistrement en base et une confirmation, mais ni serveur de messagerie externe ni livraison effective au destinataire."
+    answer: [1],
+    explanation: "Point clé du corrigé : ne pas inventer ce qui n'est pas dessiné — aucun serveur de messagerie externe ni livraison effective au destinataire ne figurent sur ce schéma."
   },
   {
     id: "ruml-q3",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Dans le diagramme d'états du **Robot tondeuse**, combien de motifs peuvent déclencher le passage de `Tonte aléatoire` à `Recherche Base` ?",
+    question: "Dans le diagramme d'états du **Robot tondeuse**, comment passe-t-il de `Tonte aléatoire` à `Recherche Base` ?",
     choices: [
-      "3 motifs indépendants (un seul suffit) : Détection Pluie, Batterie < Seuil Bas, ou Temps de tonte terminé",
-      "1 seul motif : les trois conditions doivent être vraies en même temps",
-      "Aucun : le robot ne quitte jamais l'état Tonte aléatoire"
+      "Uniquement lorsque les trois conditions (pluie, batterie basse ET temps terminé) sont réunies simultanément",
+      "Sur un seul de ces 3 motifs : événement `Détection Pluie`, garde `[Batterie < Seuil Bas]` OU garde `[Temps de tonte terminé]`",
+      "Uniquement sur appui manuel du bouton Marche lorsque la batterie est à 100 %",
+      "À chaque détection d'obstacle ou du fil périphérique pendant la tonte"
     ],
-    answer: [0],
-    explanation: "Deux flèches mènent à `Recherche Base` : l'événement `Détection Pluie`, et les deux gardes reliées par OU (`[Batterie < Seuil Bas] OU [Temps de tonte terminé]`). Un seul des trois suffit."
+    answer: [1],
+    explanation: "Deux flèches mènent de `Tonte aléatoire` à `Recherche Base` : `Détection Pluie` et `[Batterie < Seuil Bas] OU [Temps de tonte terminé]`. Un seul motif suffit. (Obstacle et fil sont des transitions sur soi)."
   },
   {
     id: "ruml-q4",
@@ -1371,53 +1497,57 @@ window.REVISION_DATA.qcm = [
     source: "Révision UML & Corrigé",
     question: "Dans le diagramme d'activité « Demande de crédit », que représentent les rectangles à angles droits `Dossier` et `Dossier scoré` ?",
     choices: [
-      "Des objets/données qui circulent entre les étapes, et non des actions humaines",
-      "Des acteurs externes au système",
-      "Des décisions conditionnelles"
+      "Deux actions humaines effectuées respectivement par le client et l'agent régional",
+      "Deux objets/données qui circulent entre les étapes, et non des actions",
+      "Deux états durables du cycle de vie du client",
+      "Deux couloirs supplémentaires dédiés au stockage"
     ],
-    answer: [0],
-    explanation: "Les actions sont des rectangles aux coins **arrondis** ; les rectangles à angles droits (`Dossier`, `Dossier scoré`) représentent des données/objets qui transitent."
+    answer: [1],
+    explanation: "Les actions sont des rectangles aux coins **arrondis**. Les rectangles à angles droits (`Dossier`, `Dossier scoré`) représentent des données en circulation."
   },
   {
     id: "ruml-q5",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Dans le diagramme d'activité « Demande de crédit », quel est le rôle du losange sans texte placé juste avant `Refus` ?",
+    question: "Dans le diagramme d'activité « Demande de crédit », quel rôle joue le losange sans texte juste avant `Refus` ?",
     choices: [
-      "C'est un losange de FUSION (rassemble deux chemins alternatifs de refus sans faire de 3e test)",
-      "C'est un 3e contrôle de conformité",
-      "C'est une synchronisation (join) qui attend que les deux refus arrivent ensemble"
+      "C'est un 3e test vérifiant si le client peut faire appel du refus",
+      "C'est une synchronisation (`join`) qui attend les deux refus simultanément",
+      "C'est un losange de fusion qui rassemble deux chemins alternatifs vers `Refus` sans effectuer de contrôle",
+      "C'est une fourche (`fork`) qui envoie le refus au client et à l'agence"
     ],
-    answer: [0],
-    explanation: "Deux chemins alternatifs y entrent et une seule flèche en sort vers `Refus` : c'est une **fusion (OU)**, aucun test supplémentaire n'y est effectué."
+    answer: [2],
+    explanation: "Deux branches alternatives entrent, une seule sort : c'est une **fusion (OU)** qui réunit les deux motifs de refus sans 3e contrôle."
   },
   {
     id: "ruml-q6",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Dans le diagramme d'activité « Demande de crédit », quelle erreur volontaire figure sur le schéma du sujet ?",
+    question: "Dans le diagramme d'activité « Demande de crédit », quelle incohérence d'étiquetage figure dans le sujet original ?",
     choices: [
-      "La flèche partant de `Score ok?` vers `Refus` porte l'étiquette `OK` au lieu de `[score insuffisant]`",
-      "Le client est placé dans le couloir de l'agent régional",
-      "Il manque l'état final"
+      "La branche `OK` de `Conformité ?` mène directement à `Refus`",
+      "La flèche allant de `Score ok?` vers la fusion/`Refus` est étiquetée `OK` au lieu de `[score insuffisant]`",
+      "L'action `Déblocage des fonds` est placée dans le couloir du système automatisé",
+      "Il manque un losange de fusion avant `Déblocage des fonds`"
     ],
-    answer: [0],
-    explanation: "Le corrigé signale explicitement cette erreur du sujet : la branche allant de `Score ok?` vers `Refus` doit être `[score insuffisant]` (et celle vers `Déblocage des fonds`, `[score acceptable]`)."
+    answer: [1],
+    explanation: "Erreur explicitement corrigée dans le document enseignant : la branche partant de `Score ok?` vers `Refus` doit porter `[score insuffisant]` et non `OK`."
   },
   {
     id: "ruml-q7",
     theme: "uml",
     file: "revision-uml",
     source: "Révision UML & Corrigé",
-    question: "Dans un diagramme d'états-transitions, que représente l'état final (disque noir cerclé) selon le corrigé ?",
+    question: "Dans un diagramme d'états-transitions, que désigne précisément le **disque noir cerclé** (état final) ?",
     choices: [
-      "La fin définitive du cycle représenté (ce n'est pas un simple état de repos comme « Arrêté / chargement »)",
-      "Un état où l'objet attend un clic pour redémarrer",
-      "Le point de départ du diagramme"
+      "Un état de repos temporaire comme « Arrêté / chargement » en attendant un nouvel événement",
+      "La fin définitive du cycle représenté pour cette région, et non un simple état de repos",
+      "Le premier état atteint dès la création de l'objet",
+      "Une transition sur soi qui réinitialise tous les attributs de l'objet"
     ],
-    answer: [0],
-    explanation: "Nuance du corrigé officiel : le disque noir cerclé est la **fin du cycle représenté**, à ne pas confondre avec un état de repos temporaire."
+    answer: [1],
+    explanation: "Précision importante du corrigé : l'état final (disque noir cerclé) termine définitivement le cycle représenté ; ce n'est pas un état de pause/repos."
   }
 ];
