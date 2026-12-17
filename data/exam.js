@@ -1,13 +1,13 @@
 // Partiel Blanc complet SallesCampus (fidèle à revision_S5.docx & correction_revision_S5.docx)
-// 2h, sur 20 points : Git (6 pts) + Gestion de projet (6 pts) + UML (8 pts)
+// 1h30 (90 min), sur 20 points : Git (6 pts) + Gestion de projet (6 pts) + UML (8 pts)
 window.REVISION_DATA = window.REVISION_DATA || {};
 
 window.REVISION_DATA.mockExam = {
   title: "Partiel Blanc L3 : SallesCampus",
-  durationMinutes: 120,
+  durationMinutes: 90,
   totalPoints: 20,
   scenario: "À la bibliothèque, un étudiant peut demander une salle pour un créneau et consulter le statut de ses propres demandes. Une demande démarre « En attente ». Seul un bibliothécaire peut demander son attribution. Le service vérifie alors le créneau : s’il est libre, il confirme la demande et bloque le créneau ; s’il est pris, il refuse la demande sans modifier la réservation existante. Il n’y a pas de paiement.",
-  timeAdvice: "Git : 30 min (6 pts) • Gestion de projet : 30 min (6 pts) • UML : 50 min (8 pts) • Relecture : 10 min.",
+  timeAdvice: "Chrono réglé sur 1h30 (90 min) : Git ~25 min · Gestion de projet ~20 min · UML ~40 min · Relecture ~5 min.",
   qcmIds: [
     "s5-q1", "s5-q2", "s5-q3", "s5-q4", "s5-q5", "s5-q6", "s5-q7", "s5-q8",
     "s5-q9", "s5-q10", "s5-q11", "s5-q12", "s5-q13", "s5-q14", "s5-q15", "s5-q16",
@@ -146,7 +146,7 @@ window.REVISION_DATA.mockExam = {
 // 25 QCM Git (5 pts) + 25 QCM Gestion (5 pts) + 4 Questions ouvertes (4 pts) + 3 Diagrammes UML : Activité, Séquence + 1 autre (6 pts)
 window.REVISION_DATA.realExamConfig = {
   title: "Partiel Blanc — Format Exact du Partiel",
-  durationMinutes: 120,
+  durationMinutes: 90,
   gitQcmCount: 25,
   gestionQcmCount: 25,
   qcmPointValue: 0.2, // 50 × 0,2 = 10 pts

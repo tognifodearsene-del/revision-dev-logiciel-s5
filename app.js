@@ -793,7 +793,7 @@
         theme: "all",
         desc: "Le partiel blanc complet (8 QCM Git + 12 QCM Gestion RACI/MoSCoW/Eisenhower + lecture Git + 3 audits UML SallesCampus).",
         examLink: true,
-        exLabel: "⏱️ Lancer le Partiel Blanc (2h)"
+        exLabel: "⏱️ Lancer le Partiel Blanc (1h30)"
       }
     ];
 
@@ -1875,9 +1875,9 @@
         <div class="two-col" style="margin-top:0">
           <!-- OPTION 1 : FORMAT EXACT DU VRAI PARTIEL -->
           <div class="card" style="border:2px solid var(--accent)">
-            <span class="badge badge-primary" style="margin-bottom:0.6rem">⭐ RECOMMANDÉ · Format exact annoncé · 2h · /20</span>
+            <span class="badge badge-primary" style="margin-bottom:0.6rem">⭐ RECOMMANDÉ · Format exact annoncé · 1h30 · /20</span>
             <h2 style="font-size:1.45rem">Partiel Blanc — Format Exact du Partiel</h2>
-            <p style="color:var(--text-muted);font-size:0.92rem">Génère un sujet complet fidèle à la répartition de ton examen (nouveau tirage aléatoire à chaque essai) :</p>
+            <p style="color:var(--text-muted);font-size:0.92rem">Génère un sujet complet fidèle à la répartition de ton examen (nouveau tirage aléatoire à chaque essai — <strong>repère 1h30</strong> : 20 min Git QCM · 20 min Gestion QCM · 15 min Ouvertes · 30 min UML · 5 min relecture) :</p>
             <ul style="font-size:0.9rem;margin:0.75rem 0 1rem;padding-left:1.2rem">
               <li><strong>25 QCM Git</strong> (5 pts · 0,2 pt/question) — correction auto</li>
               <li><strong>25 QCM Gestion de projet</strong> (5 pts · 0,2 pt/question) — correction auto</li>
@@ -1894,7 +1894,7 @@
               </select>
             </div>
             <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
-              <button class="btn btn-primary" id="btn-start-real-timed">⏱️ Lancer (2h00)</button>
+              <button class="btn btn-primary" id="btn-start-real-timed">⏱️ Lancer (1h30)</button>
               <button class="btn btn-secondary" id="btn-start-real-free">📝 Sans chrono</button>
             </div>
           </div>
@@ -1912,7 +1912,7 @@
               <li><strong>Lectures Git L1 &amp; L2 (2 pts)</strong> + <strong>3 Audits UML SallesCampus (8 pts)</strong> (Cas d'utilisation, Activité, États)</li>
             </ul>
             <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
-              <button class="btn btn-outline" id="btn-start-salles-timed">⏱️ Lancer SallesCampus (2h00)</button>
+              <button class="btn btn-outline" id="btn-start-salles-timed">⏱️ Lancer SallesCampus (1h30)</button>
               <button class="btn btn-secondary" id="btn-start-salles-free">📝 Sans chrono</button>
             </div>
           </div>
