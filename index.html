@@ -24,7 +24,7 @@
         <button class="nav-btn" data-tab="qcm">✅ QCM <span class="nav-pill" id="pill-qcm">109</span></button>
         <button class="nav-btn" data-tab="exercises">🏋️ Exercices</button>
         <button class="nav-btn" data-tab="open">✍️ Ouvertes <span class="nav-pill" id="pill-open">43</span></button>
-        <button class="nav-btn" data-tab="uml">📐 Atelier UML <span class="nav-pill" id="pill-uml">8</span></button>
+        <button class="nav-btn" data-tab="uml">📐 Atelier UML <span class="nav-pill" id="pill-uml">10</span></button>
         <button class="nav-btn nav-btn-exam" data-tab="exam">⏱️ Partiel Blanc</button>
       </nav>
 
@@ -56,12 +56,12 @@
           </div>
         </div>
         <div class="exam-blueprint">
-          <h3>Structure exacte de l'examen</h3>
-          <div class="bp-row"><span>🌿 Git &amp; GitHub</span><strong>6 pts · 30 min</strong></div>
-          <div class="bp-row"><span>📊 Gestion de projet</span><strong>6 pts · 30 min</strong></div>
-          <div class="bp-row"><span>📐 UML (lire &amp; corriger)</span><strong>8 pts · 50 min</strong></div>
-          <div class="bp-row bp-muted"><span>🔍 Lecture &amp; relecture</span><strong>10 min</strong></div>
-          <p class="bp-note">Aucun diagramme à dessiner, aucune commande à rédiger de zéro : l'examen teste ta compréhension fine et ta capacité à expliquer et repérer des erreurs !</p>
+          <h3>Répartition annoncée du partiel</h3>
+          <div class="bp-row"><span>🌿 Git &amp; GitHub</span><strong>25 QCM + ouvertes</strong></div>
+          <div class="bp-row"><span>📊 Gestion de projet</span><strong>25 QCM + ouvertes</strong></div>
+          <div class="bp-row"><span>📐 UML — Garantis</span><strong>Activité + Séquence</strong></div>
+          <div class="bp-row bp-muted"><span>📐 UML — 3e diagramme</span><strong>+ 1 autre du cours</strong></div>
+          <p class="bp-note">Priorité absolue : assure les 25 QCM Git, les 25 QCM Gestion, les 2 diagrammes garantis (<strong>Activité</strong> &amp; <strong>Séquence</strong>) + révise États, Cas d'utilisation et Classes/Objets pour le 3e !</p>
         </div>
       </div>
 
@@ -88,6 +88,22 @@
               <div>
                 <strong>Réviser mes erreurs QCM</strong>
                 <small id="mistakes-summary">Aucune erreur enregistrée pour l'instant</small>
+              </div>
+              <span class="qi-arrow">→</span>
+            </button>
+            <button class="quick-item" id="btn-sprint-git25">
+              <span class="qi-icon">🌿</span>
+              <div>
+                <strong>Sprint 25 QCM Git (format exact du partiel)</strong>
+                <small>Série chronologique/mélangée de 25 questions Git</small>
+              </div>
+              <span class="qi-arrow">→</span>
+            </button>
+            <button class="quick-item" id="btn-sprint-gest25">
+              <span class="qi-icon">📊</span>
+              <div>
+                <strong>Sprint 25 QCM Gestion de projet (format exact)</strong>
+                <small>Série de 25 questions Agile, Scrum, Kanban, RACI, MoSCoW…</small>
               </div>
               <span class="qi-arrow">→</span>
             </button>
@@ -186,7 +202,8 @@
           <label for="qcm-count">Nombre :</label>
           <select id="qcm-count" class="select-input">
             <option value="10">10 questions</option>
-            <option value="20" selected>20 questions</option>
+            <option value="20">20 questions</option>
+            <option value="25" selected>25 questions (format partiel)</option>
             <option value="all">Toutes</option>
           </select>
           <label class="checkbox-inline">
@@ -260,7 +277,7 @@
           <button class="pill-tab active" data-uml-view="method">🧭 Méthode d'examen</button>
           <button class="pill-tab" data-uml-view="analyser">🧠 Expliquer (3 cas)</button>
           <button class="pill-tab" data-uml-view="corriger">🔎 Audit SallesCampus (3 cas)</button>
-          <button class="pill-tab" data-uml-view="bonus">✨ Bonus Classes &amp; Séquence</button>
+          <button class="pill-tab" data-uml-view="bonus">✨ Spécial Partiel (Activité, Séquence &amp; Classes)</button>
           <button class="pill-tab" data-uml-view="symbols">📖 Aide-mémoire SVG</button>
         </div>
       </div>

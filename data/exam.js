@@ -141,3 +141,25 @@ window.REVISION_DATA.mockExam = {
     }
   ]
 };
+
+// Configuration du Partiel Blanc "Format Exact du Vrai Partiel" (générateur aléatoire /20)
+// 25 QCM Git (5 pts) + 25 QCM Gestion (5 pts) + 4 Questions ouvertes (4 pts) + 3 Diagrammes UML : Activité, Séquence + 1 autre (6 pts)
+window.REVISION_DATA.realExamConfig = {
+  title: "Partiel Blanc — Format Exact du Partiel",
+  durationMinutes: 120,
+  gitQcmCount: 25,
+  gestionQcmCount: 25,
+  qcmPointValue: 0.2, // 50 × 0,2 = 10 pts
+  openGitCount: 2,
+  openGestionCount: 2, // 4 × 1 pt = 4 pts
+  umlPools: {
+    activite: ["uml-case-bonus-act-cmd", "uml-case-credit", "uml-case-salles-act"],
+    sequence: ["uml-case-bonus-seq-emprunt", "uml-case-mail", "uml-case-bonus-seq"],
+    autre: [
+      { id: "uml-case-tondeuse", group: "etats", label: "États-transitions" },
+      { id: "uml-case-salles-etats", group: "etats", label: "États-transitions" },
+      { id: "uml-case-salles-uc", group: "usecase", label: "Cas d'utilisation" },
+      { id: "uml-case-bonus-classes", group: "classes", label: "Classes & Objets" }
+    ]
+  }
+};

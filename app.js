@@ -124,6 +124,8 @@
       } else if (opts.theme) {
         qcmFilterTheme = opts.theme;
         qcmFilterFile = "all";
+        const countSel = document.getElementById("qcm-count");
+        if (countSel && opts.count) countSel.value = opts.count;
         syncQcmFilterUI();
         startQcmSession();
       } else if (!qcmSession) {
@@ -172,7 +174,7 @@
 
     const bestText = state.bestExam ? `${state.bestExam.score.toFixed(1)} / 20` : "— / 20";
     const bestSub = state.bestExam
-      ? `Git ${state.bestExam.git}/6 · Gestion ${state.bestExam.gestion}/6 · UML ${state.bestExam.uml}/8`
+      ? `Git ${state.bestExam.git.toFixed(1)}/${state.bestExam.maxGit || 6} · Gestion ${state.bestExam.gestion.toFixed(1)}/${state.bestExam.maxGestion || 6} · UML ${state.bestExam.uml.toFixed(1)}/${state.bestExam.maxUml || 8}`
       : "Non encore effectué";
 
     document.getElementById("dashboard-stats").innerHTML = `
@@ -1603,9 +1605,10 @@
   }
 
   // =========================================================================
-  // 6. SIMULATEUR DE PARTIEL BLANC (SallesCampus — 2h / 20)
+  // 6. SIMULATEUR DE PARTIEL BLANC (Format Exact 25+25+3 UML & SallesCampus)
   // =========================================================================
-  let examSession = null; // { phase: "intro"|"running"|"graded", timed, remainingSec, paused, timerId, qcmAnswers:{}, textAnswers:{}, rubricChecks:{} }
+  let examSession = null;
+  let selectedThirdUml = "random"; // "random" | "etats" | "usecase" | "classes"
 
   function formatTimer(sec) {
     const s = Math.max(0, sec);
@@ -1622,14 +1625,86 @@
     }
   }
 
-  function startExam(timed) {
+  function buildRealFormatExam(thirdPref) {
+    const cfg = DATA.realExamConfig;
+    const gitPool = shuffle(DATA.qcm.filter(q => q.theme === "git" && !q.multi));
+    const gestPool = shuffle(DATA.qcm.filter(q => q.theme === "gestion" && !q.multi));
+    const gitQcms = gitPool.slice(0, cfg.gitQcmCount);
+    const gestQcms = gestPool.slice(0, cfg.gestionQcmCount);
+
+    const openGit = shuffle(DATA.openQuestions.filter(o => o.theme === "git")).slice(0, cfg.openGitCount);
+    const openGest = shuffle(DATA.openQuestions.filter(o => o.theme === "gestion")).slice(0, cfg.openGestionCount);
+    const toOpenBlock = (o, domain) => {
+      const kps = o.keyPoints && o.keyPoints.length ? o.keyPoints : [o.answer];
+      let rubric;
+      if (kps.length === 1) {
+        rubric = [{ text: kps[0], pts: 1.0 }];
+      } else {
+        const secondText = kps.slice(1).join(" · ");
+        rubric = [
+          { text: kps[0], pts: 0.5 },
+          { text: secondText, pts: 0.5 }
+        ];
+      }
+      return { id: `real-open-${o.id}`, domain, prompt: o.question, answer: o.answer, rubric };
+    };
+
+    const umlMap = Object.fromEntries(DATA.umlCases.map(c => [c.id, c]));
+    const actId = shuffle(cfg.umlPools.activite)[0];
+    const seqId = shuffle(cfg.umlPools.sequence)[0];
+    const autreCandidates = thirdPref && thirdPref !== "random"
+      ? cfg.umlPools.autre.filter(x => x.group === thirdPref)
+      : cfg.umlPools.autre;
+    const thirdObj = shuffle(autreCandidates.length ? autreCandidates : cfg.umlPools.autre)[0];
+
+    const weightsFor = n => {
+      if (n <= 1) return [2.0];
+      if (n === 2) return [1.0, 1.0];
+      if (n === 3) return [0.5, 0.5, 1.0];
+      if (n === 4) return [0.5, 0.5, 0.5, 0.5];
+      return [0.5, 0.5, 0.5, 0.25, 0.25];
+    };
+
+    const makeUmlSlot = (caseObj, slotLabel) => {
+      const qs = caseObj.questions.slice(0, 5);
+      const ws = weightsFor(qs.length);
+      return {
+        slotLabel,
+        caseObj,
+        items: qs.map((qItem, idx) => ({
+          id: `real-uml-${caseObj.id}-${idx}`,
+          prompt: qItem.q,
+          answer: qItem.a,
+          pts: ws[idx]
+        }))
+      };
+    };
+
+    return {
+      gitQcmIds: gitQcms.map(q => q.id),
+      gestQcmIds: gestQcms.map(q => q.id),
+      qcmPt: cfg.qcmPointValue,
+      openGitBlocks: openGit.map(o => toOpenBlock(o, "git")),
+      openGestBlocks: openGest.map(o => toOpenBlock(o, "gestion")),
+      umlSlots: [
+        makeUmlSlot(umlMap[actId], "Diagramme 1 (Garanti) — Activité"),
+        makeUmlSlot(umlMap[seqId], "Diagramme 2 (Garanti) — Séquence"),
+        makeUmlSlot(umlMap[thirdObj.id], `Diagramme 3 (Autre du cours) — ${thirdObj.label}`)
+      ]
+    };
+  }
+
+  function startExam(mode, timed) {
     stopExamTimer();
+    const durationMin = mode === "real" ? DATA.realExamConfig.durationMinutes : DATA.mockExam.durationMinutes;
     examSession = {
+      mode, // "real" | "salles"
       phase: "running",
       timed,
-      remainingSec: DATA.mockExam.durationMinutes * 60,
+      remainingSec: durationMin * 60,
       paused: false,
       timerId: null,
+      generated: mode === "real" ? buildRealFormatExam(selectedThirdUml) : null,
       qcmAnswers: {},
       textAnswers: {},
       rubricChecks: {}
@@ -1649,9 +1724,48 @@
   }
 
   function computeExamScores() {
-    const ex = DATA.mockExam;
     const qcmMap = Object.fromEntries(DATA.qcm.map(q => [q.id, q]));
 
+    if (examSession.mode === "real") {
+      const g = examSession.generated;
+      let gitQcm = 0;
+      g.gitQcmIds.forEach(qid => {
+        const q = qcmMap[qid];
+        const chosen = examSession.qcmAnswers[qid];
+        if (q && chosen !== undefined && q.answer.includes(chosen)) gitQcm += g.qcmPt;
+      });
+      let gestQcm = 0;
+      g.gestQcmIds.forEach(qid => {
+        const q = qcmMap[qid];
+        const chosen = examSession.qcmAnswers[qid];
+        if (q && chosen !== undefined && q.answer.includes(chosen)) gestQcm += g.qcmPt;
+      });
+      let openGitPts = 0;
+      g.openGitBlocks.forEach(b => b.rubric.forEach((rub, rIdx) => {
+        if (examSession.rubricChecks[`${b.id}-${rIdx}`]) openGitPts += rub.pts;
+      }));
+      let openGestPts = 0;
+      g.openGestBlocks.forEach(b => b.rubric.forEach((rub, rIdx) => {
+        if (examSession.rubricChecks[`${b.id}-${rIdx}`]) openGestPts += rub.pts;
+      }));
+      let umlPts = 0;
+      g.umlSlots.forEach(slot => slot.items.forEach(it => {
+        if (examSession.rubricChecks[`${it.id}-0`]) umlPts += it.pts;
+      }));
+
+      const git = Math.round((gitQcm + openGitPts) * 100) / 100;
+      const gestion = Math.round((gestQcm + openGestPts) * 100) / 100;
+      const uml = Math.round(umlPts * 100) / 100;
+      const total = Math.round((git + gestion + uml) * 100) / 100;
+      return {
+        total, git, gestion, uml,
+        qcmTotal: Math.round((gitQcm + gestQcm) * 100) / 100,
+        qcmMax: 10, maxGit: 7, maxGestion: 7, maxUml: 6
+      };
+    }
+
+    // Mode "salles" (sujet officiel revision_S5.docx)
+    const ex = DATA.mockExam;
     let gitQcm = 0;
     let gestionQcm = 0;
     ex.qcmIds.forEach((qid, idx) => {
@@ -1682,7 +1796,11 @@
     const git = gitQcm + gitOpen;
     const gestion = gestionQcm;
     const uml = umlPts;
-    return { total: git + gestion + uml, git, gestion, uml, qcmTotal: gitQcm + gestionQcm };
+    return {
+      total: git + gestion + uml, git, gestion, uml,
+      qcmTotal: gitQcm + gestionQcm,
+      qcmMax: 10, maxGit: 6, maxGestion: 6, maxUml: 8
+    };
   }
 
   function gradeExam() {
@@ -1701,10 +1819,51 @@
         git: sc.git,
         gestion: sc.gestion,
         uml: sc.uml,
+        maxGit: sc.maxGit,
+        maxGestion: sc.maxGestion,
+        maxUml: sc.maxUml,
         date: new Date().toLocaleDateString("fr-FR")
       };
       saveState();
     }
+  }
+
+  function renderExamQcmList(qcmIds, startNum, ptVal, isGraded) {
+    const qcmMap = Object.fromEntries(DATA.qcm.map(q => [q.id, q]));
+    const letters = ["A", "B", "C", "D"];
+    let html = "";
+    let lastCode = null;
+    qcmIds.forEach((qid, idx) => {
+      const q = qcmMap[qid];
+      const chosen = examSession.qcmAnswers[qid];
+      if (q.code && q.code !== lastCode) {
+        html += `<p style="font-weight:700;font-size:0.88rem;color:var(--accent);margin-top:0.8rem">${escHtml(q.context || "")}</p>${formatCodeBlock(q.code)}`;
+        lastCode = q.code;
+      }
+      html += `
+        <div class="exam-q-block">
+          <div><strong>${startNum + idx}.</strong> ${formatInline(q.question)}</div>
+          <div class="exam-radio-row">
+            ${q.choices.map((ch, cIdx) => {
+              let cls = "exam-opt";
+              const checked = chosen === cIdx;
+              if (isGraded) {
+                if (q.answer.includes(cIdx)) cls += " graded-correct";
+                else if (checked) cls += " graded-wrong";
+              }
+              return `
+                <label class="${cls}">
+                  <input type="radio" name="exam-q-${qid}" value="${cIdx}" ${checked ? "checked" : ""} ${isGraded ? "disabled" : ""} data-exam-qcm="${qid}" />
+                  <span><strong>${letters[cIdx]}.</strong> ${formatInline(ch)}</span>
+                </label>
+              `;
+            }).join("")}
+          </div>
+          ${isGraded ? `<p style="font-size:0.84rem;margin-top:0.45rem;color:var(--text-muted)">${q.answer.includes(chosen) ? `✅ +${ptVal} pt` : "❌ 0 pt"} — ${formatInline(q.explanation)}</p>` : ""}
+        </div>
+      `;
+    });
+    return html;
   }
 
   function renderExamStage() {
@@ -1713,85 +1872,215 @@
 
     if (!examSession) {
       stage.innerHTML = `
-        <div class="card" style="max-width:860px;margin:0 auto">
-          <span class="badge badge-primary" style="margin-bottom:0.6rem">Sujet officiel d'entraînement · 2 heures · sur 20</span>
-          <h1 style="font-size:1.7rem">${escHtml(ex.title)}</h1>
-          <p style="color:var(--text-muted)">${escHtml(ex.timeAdvice)}</p>
-          <div class="callout" style="margin:1rem 0">
-            <strong>Énoncé — Le service SallesCampus :</strong><br>
-            ${escHtml(ex.scenario)}
+        <div class="two-col" style="margin-top:0">
+          <!-- OPTION 1 : FORMAT EXACT DU VRAI PARTIEL -->
+          <div class="card" style="border:2px solid var(--accent)">
+            <span class="badge badge-primary" style="margin-bottom:0.6rem">⭐ RECOMMANDÉ · Format exact annoncé · 2h · /20</span>
+            <h2 style="font-size:1.45rem">Partiel Blanc — Format Exact du Partiel</h2>
+            <p style="color:var(--text-muted);font-size:0.92rem">Génère un sujet complet fidèle à la répartition de ton examen (nouveau tirage aléatoire à chaque essai) :</p>
+            <ul style="font-size:0.9rem;margin:0.75rem 0 1rem;padding-left:1.2rem">
+              <li><strong>25 QCM Git</strong> (5 pts · 0,2 pt/question) — correction auto</li>
+              <li><strong>25 QCM Gestion de projet</strong> (5 pts · 0,2 pt/question) — correction auto</li>
+              <li><strong>4 Questions ouvertes</strong> (2 Git + 2 Gestion · 4 pts) — auto-notation guidée</li>
+              <li><strong>3 Diagrammes UML</strong> (6 pts) : <strong>Activité</strong> (garanti) + <strong>Séquence</strong> (garanti) + <strong>1 autre diagramme du cours</strong></li>
+            </ul>
+            <div style="margin-bottom:1rem">
+              <label for="sel-third-uml" style="display:block;font-size:0.84rem;font-weight:700;margin-bottom:0.35rem">Choix du 3e diagramme UML :</label>
+              <select id="sel-third-uml" class="select-input" style="width:100%">
+                <option value="random" ${selectedThirdUml === "random" ? "selected" : ""}>🎲 Aléatoire parmi le cours (États, Cas d'utilisation ou Classes)</option>
+                <option value="etats" ${selectedThirdUml === "etats" ? "selected" : ""}>États-transitions (Robot tondeuse ou SallesCampus)</option>
+                <option value="usecase" ${selectedThirdUml === "usecase" ? "selected" : ""}>Cas d'utilisation (SallesCampus)</option>
+                <option value="classes" ${selectedThirdUml === "classes" ? "selected" : ""}>Classes &amp; Objets (SallesCampus)</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+              <button class="btn btn-primary" id="btn-start-real-timed">⏱️ Lancer (2h00)</button>
+              <button class="btn btn-secondary" id="btn-start-real-free">📝 Sans chrono</button>
+            </div>
           </div>
-          <ul style="font-size:0.93rem;color:var(--text-muted);margin-bottom:1.25rem">
-            <li><strong>20 QCM (10 pts)</strong> : corrigés automatiquement (0,5 pt / bonne réponse, sans point négatif).</li>
-            <li><strong>Lectures courtes Git L1 &amp; L2 (2 pts)</strong> + <strong>Audit des 3 diagrammes UML C1, C2, C3 (8 pts)</strong> : tu rédiges tes réponses puis tu t'auto-notes avec les <strong>cases exactes du corrigé enseignant</strong> (0,5 pt par idée présente).</li>
-          </ul>
-          <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
-            <button class="btn btn-primary" id="btn-start-exam-timed">⏱️ Démarrer en conditions réelles (2h00)</button>
-            <button class="btn btn-secondary" id="btn-start-exam-free">📝 Démarrer sans chronomètre</button>
+
+          <!-- OPTION 2 : SUJET OFFICIEL SALLESCAMPUS -->
+          <div class="card">
+            <span class="badge badge-uml" style="margin-bottom:0.6rem">📄 Sujet officiel du dossier · revision_S5.docx</span>
+            <h2 style="font-size:1.45rem">${escHtml(ex.title)}</h2>
+            <p style="color:var(--text-muted);font-size:0.9rem">${escHtml(ex.timeAdvice)}</p>
+            <div class="callout" style="margin:0.85rem 0;font-size:0.86rem">
+              <strong>Scénario SallesCampus :</strong> ${escHtml(ex.scenario)}
+            </div>
+            <ul style="font-size:0.9rem;color:var(--text-muted);margin-bottom:1.15rem;padding-left:1.2rem">
+              <li><strong>20 QCM (10 pts)</strong> : 8 Git + 12 Gestion de projet</li>
+              <li><strong>Lectures Git L1 &amp; L2 (2 pts)</strong> + <strong>3 Audits UML SallesCampus (8 pts)</strong> (Cas d'utilisation, Activité, États)</li>
+            </ul>
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap">
+              <button class="btn btn-outline" id="btn-start-salles-timed">⏱️ Lancer SallesCampus (2h00)</button>
+              <button class="btn btn-secondary" id="btn-start-salles-free">📝 Sans chrono</button>
+            </div>
           </div>
         </div>
       `;
-      document.getElementById("btn-start-exam-timed")?.addEventListener("click", () => startExam(true));
-      document.getElementById("btn-start-exam-free")?.addEventListener("click", () => startExam(false));
+
+      document.getElementById("sel-third-uml")?.addEventListener("change", e => {
+        selectedThirdUml = e.target.value;
+      });
+      document.getElementById("btn-start-real-timed")?.addEventListener("click", () => startExam("real", true));
+      document.getElementById("btn-start-real-free")?.addEventListener("click", () => startExam("real", false));
+      document.getElementById("btn-start-salles-timed")?.addEventListener("click", () => startExam("salles", true));
+      document.getElementById("btn-start-salles-free")?.addEventListener("click", () => startExam("salles", false));
       return;
     }
 
-    const qcmMap = Object.fromEntries(DATA.qcm.map(q => [q.id, q]));
     const isGraded = examSession.phase === "graded";
+    const isReal = examSession.mode === "real";
+    const totalQcmExpected = isReal ? 50 : 20;
     const answeredCount = Object.keys(examSession.qcmAnswers).length;
     const scores = isGraded ? computeExamScores() : null;
 
-    const renderQcmRange = (startIdx, endIdx) => {
-      let html = "";
-      let lastCode = null;
-      for (let i = startIdx; i < endIdx; i++) {
-        const qid = ex.qcmIds[i];
-        const q = qcmMap[qid];
-        const chosen = examSession.qcmAnswers[qid];
-        const letters = ["A", "B", "C", "D"];
+    let bodyHtml = "";
 
-        if (q.code && q.code !== lastCode) {
-          html += `<p style="font-weight:700;font-size:0.88rem;color:var(--accent);margin-top:0.8rem">${escHtml(q.context || "")}</p>${formatCodeBlock(q.code)}`;
-          lastCode = q.code;
-        }
+    if (isReal) {
+      const g = examSession.generated;
+      bodyHtml = `
+        <div class="card exam-section">
+          <h2>Partie A — 25 QCM Git &amp; GitHub (5 points · 0,2 pt/question)</h2>
+          ${renderExamQcmList(g.gitQcmIds, 1, g.qcmPt, isGraded)}
+        </div>
 
-        html += `
-          <div class="exam-q-block">
-            <div><strong>${i + 1}.</strong> ${formatInline(q.question)}</div>
-            <div class="exam-radio-row">
-              ${q.choices.map((ch, cIdx) => {
-                let cls = "exam-opt";
-                const checked = chosen === cIdx;
-                if (isGraded) {
-                  if (q.answer.includes(cIdx)) cls += " graded-correct";
-                  else if (checked) cls += " graded-wrong";
-                }
-                return `
-                  <label class="${cls}">
-                    <input type="radio" name="exam-q-${qid}" value="${cIdx}" ${checked ? "checked" : ""} ${isGraded ? "disabled" : ""} data-exam-qcm="${qid}" />
-                    <span><strong>${letters[cIdx]}.</strong> ${formatInline(ch)}</span>
-                  </label>
-                `;
-              }).join("")}
+        <div class="card exam-section">
+          <h2>Partie B — 25 QCM Gestion de projet &amp; Agile (5 points · 0,2 pt/question)</h2>
+          ${renderExamQcmList(g.gestQcmIds, 26, g.qcmPt, isGraded)}
+        </div>
+
+        <div class="card exam-section">
+          <h2>Partie C — 4 Questions ouvertes (4 points : 2 Git + 2 Gestion de projet)</h2>
+          ${[...g.openGitBlocks, ...g.openGestBlocks].map((b, idx) => `
+            <div class="exam-q-block">
+              <div style="margin-bottom:0.4rem">${themeBadge(b.domain)} <strong>Question ouverte ${idx + 1} (1 pt)</strong></div>
+              <p style="font-weight:700;margin-bottom:0.45rem">${formatInline(b.prompt)}</p>
+              <textarea class="open-draft" data-exam-text="${b.id}" ${isGraded ? "readonly" : ""} placeholder="Rédige ta réponse en quelques phrases…">${escHtml(examSession.textAnswers[b.id] || "")}</textarea>
+              ${isGraded ? `
+                <div class="rubric-box">
+                  <div style="font-size:0.88rem;margin-bottom:0.55rem"><strong>Corrigé modèle :</strong><br>${formatInline(b.answer)}</div>
+                  <strong style="display:block;margin-bottom:0.35rem;font-size:0.84rem">Coche chaque point clé présent dans ta réponse :</strong>
+                  ${b.rubric.map((rub, rIdx) => {
+                    const key = `${b.id}-${rIdx}`;
+                    return `<label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span>${formatInline(rub.text)} <strong>(+${rub.pts} pt)</strong></span></label>`;
+                  }).join("")}
+                </div>
+              ` : ""}
             </div>
-            ${isGraded ? `<p style="font-size:0.84rem;margin-top:0.45rem;color:var(--text-muted)">${q.answer.includes(chosen) ? "✅ +0,5 pt" : "❌ 0 pt"} — ${formatInline(q.explanation)}</p>` : ""}
-          </div>
-        `;
-      }
-      return html;
-    };
+          `).join("")}
+        </div>
+
+        <div class="card exam-section">
+          <h2>Partie D — 3 Diagrammes UML (6 points : Activité + Séquence + 1 autre)</h2>
+          ${g.umlSlots.map(slot => {
+            const c = slot.caseObj;
+            return `
+              <div style="margin-top:1.15rem;padding-top:1rem;border-top:2px solid var(--border)">
+                <span class="badge badge-uml" style="margin-bottom:0.4rem">${escHtml(slot.slotLabel)} · 2 pts</span>
+                <h3>${escHtml(c.title)}</h3>
+                <p style="font-size:0.9rem;color:var(--text-muted)">${formatInline(c.context)}</p>
+                <div class="uml-media-box">
+                  ${c.image
+                    ? `<img src="${c.image}" alt="${escHtml(c.title)}" data-zoom-src="${c.image}" data-zoom-cap="${escHtml(c.title)}" /><div class="zoom-hint">🔍 Clique sur l'image pour agrandir</div>`
+                    : c.customSvg
+                  }
+                </div>
+                ${slot.items.map(it => {
+                  const key = `${it.id}-0`;
+                  return `
+                    <div class="exam-q-block">
+                      <p style="font-weight:700;margin-bottom:0.4rem"><span class="badge badge-primary">${it.pts} pt</span> ${formatInline(it.prompt)}</p>
+                      <textarea class="open-draft" data-exam-text="${it.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse…">${escHtml(examSession.textAnswers[it.id] || "")}</textarea>
+                      ${isGraded ? `
+                        <div class="rubric-box">
+                          <div style="font-size:0.88rem;margin-bottom:0.45rem"><strong>Correction attendue :</strong><br>${formatInline(it.answer)}</div>
+                          <label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span><strong>Ma réponse couvre les éléments essentiels (+${it.pts} pt)</strong></span></label>
+                        </div>
+                      ` : ""}
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="card exam-section">
+          <h3 style="color:var(--accent)">Rappel de l'énoncé — SallesCampus</h3>
+          <p style="font-size:0.93rem">${escHtml(ex.scenario)}</p>
+        </div>
+
+        <div class="card exam-section">
+          <h2>Partie A — Git et GitHub (6 points : 8 QCM + 2 lectures courtes)</h2>
+          ${renderExamQcmList(ex.qcmIds.slice(0, 8), 1, 0.5, isGraded)}
+          <h3 style="margin-top:1.25rem;color:var(--git-color)">Lectures courtes Git (2 points)</h3>
+          ${ex.gitReadings.map(r => `
+            <div class="exam-q-block">
+              <p style="font-weight:700;margin-bottom:0.35rem">${escHtml(r.code)} (${r.points} pt) — ${formatInline(r.prompt)}</p>
+              <textarea class="open-draft" data-exam-text="${r.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse courte en 1 ou 2 phrases…">${escHtml(examSession.textAnswers[r.id] || "")}</textarea>
+              ${isGraded ? `
+                <div class="rubric-box">
+                  <strong style="display:block;margin-bottom:0.4rem;font-size:0.86rem">Barème enseignant — coche les idées présentes dans ta réponse :</strong>
+                  ${r.rubric.map((rub, rIdx) => {
+                    const key = `${r.id}-${rIdx}`;
+                    return `<label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span>${escHtml(rub.text)} <strong>(+${rub.pts} pt)</strong></span></label>`;
+                  }).join("")}
+                </div>
+              ` : ""}
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="card exam-section">
+          <h2>Partie B — Gestion de projet &amp; Agile (6 points : 12 QCM)</h2>
+          ${renderExamQcmList(ex.qcmIds.slice(8, 20), 9, 0.5, isGraded)}
+        </div>
+
+        <div class="card exam-section">
+          <h2>Partie C — Lire et corriger trois diagrammes UML (8 points)</h2>
+          ${ex.umlSections.map(sec => `
+            <div style="margin-top:1.1rem;padding-top:1rem;border-top:2px solid var(--border)">
+              <h3>${escHtml(sec.title)}</h3>
+              <p style="font-size:0.9rem;color:var(--text-muted)">${escHtml(sec.intro)}</p>
+              <div class="uml-media-box">
+                <img src="${sec.image}" alt="${escHtml(sec.title)}" data-zoom-src="${sec.image}" data-zoom-cap="${escHtml(sec.title)}" />
+                <div class="zoom-hint">🔍 Clique sur l'image pour agrandir</div>
+              </div>
+              ${sec.items.map(it => `
+                <div class="exam-q-block">
+                  <p style="font-weight:700;margin-bottom:0.4rem"><span class="badge badge-uml">${escHtml(it.label)}</span> ${formatInline(it.prompt)}</p>
+                  <textarea class="open-draft" data-exam-text="${it.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse…">${escHtml(examSession.textAnswers[it.id] || "")}</textarea>
+                  ${isGraded ? `
+                    <div class="rubric-box">
+                      <strong style="display:block;margin-bottom:0.4rem;font-size:0.86rem">Corrigé enseignant — coche chaque idée présente :</strong>
+                      ${it.rubric.map((rub, rIdx) => {
+                        const key = `${it.id}-${rIdx}`;
+                        return `<label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span>${escHtml(rub.text)} <strong>(+${rub.pts} pt)</strong></span></label>`;
+                      }).join("")}
+                    </div>
+                  ` : ""}
+                </div>
+              `).join("")}
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
 
     stage.innerHTML = `
       ${isGraded ? `
         <div class="exam-result-banner" id="exam-banner">
           <div class="exam-final-grade" id="exam-score-total">${scores.total.toFixed(1)} / 20</div>
           <div>
-            <h2 style="margin-bottom:0.35rem">Correction du Partiel Blanc SallesCampus</h2>
-            <p style="font-size:0.92rem;opacity:0.95">Tes 20 QCM sont déjà notés (${scores.qcmTotal.toFixed(1)} / 10). Coche ci-dessous les idées présentes dans tes réponses rédigées (L1, L2, C1, C2, C3) pour calculer ta note finale exacte !</p>
+            <h2 style="margin-bottom:0.35rem">${isReal ? "Correction — Partiel Blanc Format Exact" : "Correction — Partiel Blanc SallesCampus"}</h2>
+            <p style="font-size:0.92rem;opacity:0.95">Tes ${totalQcmExpected} QCM sont déjà notés (${scores.qcmTotal.toFixed(1)} / ${scores.qcmMax}). Coche les points présents dans tes réponses ouvertes et UML ci-dessous pour calculer ta note finale /20 !</p>
             <div class="exam-breakdown" id="exam-score-breakdown">
-              <span>🌿 Git : ${scores.git.toFixed(1)} / 6</span>
-              <span>📊 Gestion : ${scores.gestion.toFixed(1)} / 6</span>
-              <span>📐 UML : ${scores.uml.toFixed(1)} / 8</span>
+              <span>🌿 Git : ${scores.git.toFixed(1)} / ${scores.maxGit}</span>
+              <span>📊 Gestion : ${scores.gestion.toFixed(1)} / ${scores.maxGestion}</span>
+              <span>📐 UML : ${scores.uml.toFixed(1)} / ${scores.maxUml}</span>
             </div>
           </div>
         </div>
@@ -1804,80 +2093,18 @@
                ${!isGraded ? `<button class="btn btn-secondary btn-sm" id="exam-pause-btn">${examSession.paused ? "▶ Reprendre" : "⏸ Pause"}</button>` : ""}`
             : `<span class="badge badge-primary">Mode libre sans chrono</span>`
           }
-          <span style="font-size:0.88rem;font-weight:600;color:var(--text-muted)" id="exam-qcm-counter">QCM complétés : ${answeredCount} / 20</span>
+          <span style="font-size:0.88rem;font-weight:600;color:var(--text-muted)" id="exam-qcm-counter">QCM complétés : ${answeredCount} / ${totalQcmExpected}</span>
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
           ${!isGraded
             ? `<button class="btn btn-primary btn-sm" id="exam-submit-btn">✅ Rendre la copie &amp; corriger</button>`
-            : `<button class="btn btn-primary btn-sm" id="exam-redo-btn">🔄 Refaire le partiel blanc</button>`
+            : `<button class="btn btn-primary btn-sm" id="exam-redo-btn">${isReal ? "🎲 Nouveau tirage" : "🔄 Refaire SallesCampus"}</button>`
           }
-          <button class="btn btn-secondary btn-sm" id="exam-quit-btn">Quitter</button>
+          <button class="btn btn-secondary btn-sm" id="exam-quit-btn">Changer de sujet</button>
         </div>
       </div>
 
-      <!-- Rappel énoncé -->
-      <div class="card exam-section">
-        <h3 style="color:var(--accent)">Rappel de l'énoncé — SallesCampus</h3>
-        <p style="font-size:0.93rem">${escHtml(ex.scenario)}</p>
-      </div>
-
-      <!-- PARTIE A : GIT -->
-      <div class="card exam-section">
-        <h2>Partie A — Git et GitHub (6 points : 8 QCM + 2 lectures courtes)</h2>
-        ${renderQcmRange(0, 8)}
-        <h3 style="margin-top:1.25rem;color:var(--git-color)">Lectures courtes Git (2 points)</h3>
-        ${ex.gitReadings.map(r => `
-          <div class="exam-q-block">
-            <p style="font-weight:700;margin-bottom:0.35rem">${escHtml(r.code)} (${r.points} pt) — ${formatInline(r.prompt)}</p>
-            <textarea class="open-draft" data-exam-text="${r.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse courte en 1 ou 2 phrases…">${escHtml(examSession.textAnswers[r.id] || "")}</textarea>
-            ${isGraded ? `
-              <div class="rubric-box">
-                <strong style="display:block;margin-bottom:0.4rem;font-size:0.86rem">Barème enseignant — coche les idées présentes dans ta réponse :</strong>
-                ${r.rubric.map((rub, rIdx) => {
-                  const key = `${r.id}-${rIdx}`;
-                  return `<label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span>${escHtml(rub.text)} <strong>(+${rub.pts} pt)</strong></span></label>`;
-                }).join("")}
-              </div>
-            ` : ""}
-          </div>
-        `).join("")}
-      </div>
-
-      <!-- PARTIE B : GESTION DE PROJET -->
-      <div class="card exam-section">
-        <h2>Partie B — Gestion de projet &amp; Agile (6 points : 12 QCM)</h2>
-        ${renderQcmRange(8, 20)}
-      </div>
-
-      <!-- PARTIE C : UML -->
-      <div class="card exam-section">
-        <h2>Partie C — Lire et corriger trois diagrammes UML (8 points)</h2>
-        ${ex.umlSections.map(sec => `
-          <div style="margin-top:1.1rem;padding-top:1rem;border-top:2px solid var(--border)">
-            <h3>${escHtml(sec.title)}</h3>
-            <p style="font-size:0.9rem;color:var(--text-muted)">${escHtml(sec.intro)}</p>
-            <div class="uml-media-box">
-              <img src="${sec.image}" alt="${escHtml(sec.title)}" data-zoom-src="${sec.image}" data-zoom-cap="${escHtml(sec.title)}" />
-              <div class="zoom-hint">🔍 Clique sur l'image pour agrandir</div>
-            </div>
-            ${sec.items.map(it => `
-              <div class="exam-q-block">
-                <p style="font-weight:700;margin-bottom:0.4rem"><span class="badge badge-uml">${escHtml(it.label)}</span> ${formatInline(it.prompt)}</p>
-                <textarea class="open-draft" data-exam-text="${it.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse…">${escHtml(examSession.textAnswers[it.id] || "")}</textarea>
-                ${isGraded ? `
-                  <div class="rubric-box">
-                    <strong style="display:block;margin-bottom:0.4rem;font-size:0.86rem">Corrigé enseignant — coche chaque idée présente :</strong>
-                    ${it.rubric.map((rub, rIdx) => {
-                      const key = `${it.id}-${rIdx}`;
-                      return `<label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span>${escHtml(rub.text)} <strong>(+${rub.pts} pt)</strong></span></label>`;
-                    }).join("")}
-                  </div>
-                ` : ""}
-              </div>
-            `).join("")}
-          </div>
-        `).join("")}
-      </div>
+      ${bodyHtml}
 
       ${!isGraded ? `
         <div style="text-align:center;margin-top:1.25rem">
@@ -1894,7 +2121,7 @@
       inp.addEventListener("change", () => {
         examSession.qcmAnswers[inp.dataset.examQcm] = parseInt(inp.value, 10);
         const c = document.getElementById("exam-qcm-counter");
-        if (c) c.textContent = `QCM complétés : ${Object.keys(examSession.qcmAnswers).length} / 20`;
+        if (c) c.textContent = `QCM complétés : ${Object.keys(examSession.qcmAnswers).length} / ${totalQcmExpected}`;
       });
     });
     stage.querySelectorAll("[data-exam-text]").forEach(ta => {
@@ -1909,9 +2136,9 @@
         if (totEl) totEl.textContent = `${sc.total.toFixed(1)} / 20`;
         if (bdEl) {
           bdEl.innerHTML = `
-            <span>🌿 Git : ${sc.git.toFixed(1)} / 6</span>
-            <span>📊 Gestion : ${sc.gestion.toFixed(1)} / 6</span>
-            <span>📐 UML : ${sc.uml.toFixed(1)} / 8</span>
+            <span>🌿 Git : ${sc.git.toFixed(1)} / ${sc.maxGit}</span>
+            <span>📊 Gestion : ${sc.gestion.toFixed(1)} / ${sc.maxGestion}</span>
+            <span>📐 UML : ${sc.uml.toFixed(1)} / ${sc.maxUml}</span>
           `;
         }
         saveExamBestScore();
@@ -1924,7 +2151,7 @@
     });
     document.getElementById("exam-submit-btn")?.addEventListener("click", gradeExam);
     document.getElementById("exam-submit-bottom")?.addEventListener("click", gradeExam);
-    document.getElementById("exam-redo-btn")?.addEventListener("click", () => startExam(examSession.timed));
+    document.getElementById("exam-redo-btn")?.addEventListener("click", () => startExam(examSession.mode, examSession.timed));
     document.getElementById("exam-quit-btn")?.addEventListener("click", () => {
       stopExamTimer();
       examSession = null;
@@ -1950,6 +2177,12 @@
     });
     document.getElementById("btn-review-mistakes")?.addEventListener("click", () => {
       switchTab("qcm", { theme: "mistakes" });
+    });
+    document.getElementById("btn-sprint-git25")?.addEventListener("click", () => {
+      switchTab("qcm", { theme: "git", count: "25" });
+    });
+    document.getElementById("btn-sprint-gest25")?.addEventListener("click", () => {
+      switchTab("qcm", { theme: "gestion", count: "25" });
     });
 
     // Toggle thème

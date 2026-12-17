@@ -692,5 +692,181 @@ window.REVISION_DATA.umlCases = [
         a: "Dans la branche `[créneau pris]`, le message **`6. ecraserReservation()`** envoyé au `Planning` est interdit ! L'énoncé stipule que si le créneau est pris, le service doit **refuser la demande sans modifier la réservation existante**. Il faut supprimer le message 6 et ne garder que le retour `refusée`."
       }
     ]
+  },
+  {
+    id: "uml-case-bonus-act-cmd",
+    series: "bonus",
+    badge: "Spécial Partiel — Activité (Garanti !)",
+    type: "Diagramme d'activité",
+    title: "Traitement d'une commande (Couloirs, Décision, Fork & Join)",
+    customSvg: `<svg viewBox="0 0 620 330" class="corrected-svg">
+      <defs>
+        <marker id="nActArr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <!-- 3 Couloirs -->
+      <rect x="8" y="8" width="188" height="314" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.55"/>
+      <rect x="196" y="8" width="224" height="314" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.55"/>
+      <rect x="420" y="8" width="192" height="314" fill="none" stroke="currentColor" stroke-width="1.4" opacity="0.55"/>
+      <rect x="8" y="8" width="188" height="28" fill="var(--bg-surface)" stroke="currentColor" stroke-width="1.4"/>
+      <rect x="196" y="8" width="224" height="28" fill="var(--bg-surface)" stroke="currentColor" stroke-width="1.4"/>
+      <rect x="420" y="8" width="192" height="28" fill="var(--bg-surface)" stroke="currentColor" stroke-width="1.4"/>
+      <text x="102" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Client</text>
+      <text x="308" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Système Boutique</text>
+      <text x="516" y="27" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">Entrepôt</text>
+      <!-- Start -->
+      <circle cx="102" cy="54" r="6" fill="currentColor"/>
+      <line x1="102" y1="60" x2="102" y2="78" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <!-- Passer commande -->
+      <rect x="26" y="80" width="152" height="34" rx="14" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="102" y="101" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Passer commande</text>
+      <line x1="178" y1="97" x2="226" y2="97" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <!-- Verifier paiement -->
+      <rect x="228" y="80" width="160" height="34" rx="14" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="308" y="101" text-anchor="middle" font-size="11.5" font-weight="600" fill="currentColor">Vérifier paiement</text>
+      <line x1="308" y1="114" x2="308" y2="132" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <!-- Décision -->
+      <polygon points="308,134 328,150 308,166 288,150" fill="var(--bg-card)" stroke="var(--accent)" stroke-width="2"/>
+      <!-- Branche refusé -->
+      <path d="M 288 150 L 102 150 L 102 184" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <text x="200" y="143" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ef4444">[paiement refusé]</text>
+      <rect x="26" y="186" width="152" height="34" rx="14" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="102" y="207" text-anchor="middle" font-size="11.5" fill="currentColor">Notifier échec</text>
+      <line x1="102" y1="220" x2="102" y2="246" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <circle cx="102" cy="259" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="102" cy="259" r="5" fill="currentColor"/>
+      <!-- Branche accepté -> Fork -->
+      <line x1="308" y1="166" x2="308" y2="188" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <text x="355" y="180" text-anchor="middle" font-size="10.5" font-weight="700" fill="#10b981">[accepté]</text>
+      <!-- Fork bar -->
+      <rect x="236" y="190" width="290" height="7" fill="currentColor"/>
+      <!-- Branche parallèle 1 : Facture -->
+      <line x1="308" y1="197" x2="308" y2="216" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <rect x="230" y="218" width="156" height="34" rx="14" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="308" y="239" text-anchor="middle" font-size="11.5" fill="currentColor">Éditer la facture</text>
+      <!-- Branche parallèle 2 : Préparer colis -->
+      <line x1="516" y1="197" x2="516" y2="216" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <rect x="440" y="218" width="152" height="34" rx="14" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="516" y="239" text-anchor="middle" font-size="11.5" fill="currentColor">Préparer le colis</text>
+      <!-- Join bar -->
+      <line x1="308" y1="252" x2="308" y2="271" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <line x1="516" y1="252" x2="516" y2="271" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <rect x="236" y="273" width="290" height="7" fill="currentColor"/>
+      <!-- Expédier -> Fin -->
+      <line x1="382" y1="280" x2="382" y2="294" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <rect x="302" y="295" width="160" height="22" rx="10" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="382" y="310" text-anchor="middle" font-size="11" font-weight="600" fill="currentColor">Expédier la commande</text>
+      <line x1="462" y1="306" x2="496" y2="306" stroke="currentColor" stroke-width="1.8" marker-end="url(#nActArr)"/>
+      <circle cx="510" cy="306" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <circle cx="510" cy="306" r="5" fill="currentColor"/>
+    </svg>`,
+    context: "Le diagramme d'activité est GARANTI au partiel ! Celui-ci combine tous les symboles clés à savoir expliquer : couloirs (swimlanes), losange de décision (OU), barre Fork (ET parallèle) et barre Join (synchronisation ET).",
+    examTip: "Ne confondez jamais les 2 barres noires : celle du haut (1 entrée → 2 sorties) est un **Fork** (lance en parallèle) ; celle du bas (2 entrées → 1 sortie) est un **Join** (attend que les 2 soient finies avant d'expédier !).",
+    questions: [
+      {
+        q: "1. Quel processus est représenté et quels sont les 3 couloirs (responsabilités) ?",
+        a: "Le processus représente le **traitement d'une commande en ligne**, de la commande du client jusqu'à son expédition (ou notification d'échec). Les 3 couloirs répartissent les rôles : **Client** (passe la commande / reçoit la notification), **Système Boutique** (vérifie le paiement et édite la facture) et **Entrepôt** (prépare le colis)."
+      },
+      {
+        q: "2. Quelle différence de sens sépare le losange (après Vérifier paiement) de la première barre noire épaisse ?",
+        a: "• Le **losange** est un nœud de **décision (OU)** : une seule branche est suivie selon la garde — soit `[paiement refusé]` (notification d'échec puis fin), soit `[accepté]`.\n• La **première barre noire** (1 entrée → 2 sorties) est une **fourche / Fork (ET)** : elle lance **en parallèle** l'édition de la facture (Système Boutique) ET la préparation du colis (Entrepôt)."
+      },
+      {
+        q: "3. Quel est le rôle exact de la seconde barre noire avant « Expédier la commande » ?",
+        a: "C'est une **synchronisation (Join, logique ET)** : 2 entrées, 1 sortie. Elle **attend que les DEUX branches parallèles soient terminées** (facture éditée ET colis préparé) avant d'autoriser l'action `Expédier la commande`."
+      },
+      {
+        q: "4. Reformulez l'intégralité du processus en français courant (format attendu au partiel).",
+        a: "Le client passe une commande et le système vérifie le paiement. Si le paiement est refusé, un échec est notifié au client et le processus s'arrête. Si le paiement est accepté, le système édite la facture pendant qu'en parallèle l'entrepôt prépare le colis. Une fois la facture éditée ET le colis préparé, la commande est expédiée et l'activité se termine."
+      }
+    ]
+  },
+  {
+    id: "uml-case-bonus-seq-emprunt",
+    series: "bonus",
+    badge: "Spécial Partiel — Séquence (Garanti !)",
+    type: "Diagramme de séquence",
+    title: "Emprunt d'un livre (Synchrone, Asynchrone, Auto-appel & alt)",
+    customSvg: `<svg viewBox="0 0 620 315" class="corrected-svg">
+      <defs>
+        <marker id="nSeqFull" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor"/>
+        </marker>
+        <marker id="nSeqOpen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+          <path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        </marker>
+      </defs>
+      <!-- 4 Lifelines -->
+      <rect x="16" y="12" width="96" height="30" rx="4" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="64" y="31" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor">Lecteur</text>
+      <rect x="162" y="12" width="112" height="30" rx="4" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="218" y="31" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor">Portail Web</text>
+      <rect x="328" y="12" width="118" height="30" rx="4" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="387" y="31" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor">Service Prêt</text>
+      <rect x="494" y="12" width="114" height="30" rx="4" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.8"/>
+      <text x="551" y="31" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor">Service Mail</text>
+      <!-- Pointillés -->
+      <line x1="64" y1="42" x2="64" y2="305" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <line x1="218" y1="42" x2="218" y2="305" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <line x1="387" y1="42" x2="387" y2="305" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <line x1="551" y1="42" x2="551" y2="305" stroke="currentColor" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <!-- Activations -->
+      <rect x="212" y="64" width="12" height="222" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.6"/>
+      <rect x="381" y="84" width="12" height="190" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.6"/>
+      <rect x="545" y="186" width="12" height="34" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.6"/>
+      <!-- 1. Synchrone -->
+      <line x1="64" y1="68" x2="210" y2="68" stroke="currentColor" stroke-width="1.9" marker-end="url(#nSeqFull)"/>
+      <text x="137" y="61" text-anchor="middle" font-size="10.5" fill="currentColor">1. demanderEmprunt(livre)</text>
+      <!-- 2. Synchrone -->
+      <line x1="224" y1="88" x2="379" y2="88" stroke="currentColor" stroke-width="1.9" marker-end="url(#nSeqFull)"/>
+      <text x="302" y="81" text-anchor="middle" font-size="10.5" fill="currentColor">2. verifierDispo(livre)</text>
+      <!-- 3. Auto-appel -->
+      <path d="M 393 102 L 434 102 L 434 124 L 395 124" fill="none" stroke="currentColor" stroke-width="1.8" marker-end="url(#nSeqFull)"/>
+      <text x="439" y="117" font-size="10.5" fill="currentColor">3. consulterStock()</text>
+      <!-- Cadre alt -->
+      <rect x="28" y="140" width="564" height="154" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <polygon points="28,140 68,140 68,158 58,164 28,164" fill="var(--bg-card)" stroke="currentColor" stroke-width="1.5"/>
+      <text x="48" y="156" text-anchor="middle" font-size="10.5" font-weight="700" fill="currentColor">alt</text>
+      <text x="78" y="158" font-size="10.5" font-weight="700" fill="#10b981">[exemplaire disponible]</text>
+      <!-- 4. Asynchrone (pointe ouverte!) -->
+      <line x1="393" y1="186" x2="543" y2="186" stroke="var(--accent)" stroke-width="2" marker-end="url(#nSeqOpen)"/>
+      <text x="468" y="178" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--accent)">4. envoyerAccuseMail()</text>
+      <!-- 5. Retour -->
+      <line x1="379" y1="208" x2="226" y2="208" stroke="currentColor" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#nSeqOpen)"/>
+      <text x="302" y="201" text-anchor="middle" font-size="10.5" fill="currentColor">5. prêt enregistré</text>
+      <!-- 6. Retour -->
+      <line x1="210" y1="224" x2="66" y2="224" stroke="currentColor" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#nSeqOpen)"/>
+      <text x="137" y="218" text-anchor="middle" font-size="10.5" fill="currentColor">6. afficher confirmation</text>
+      <!-- Séparateur alt -->
+      <line x1="28" y1="238" x2="592" y2="238" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 4"/>
+      <text x="78" y="254" font-size="10.5" font-weight="700" fill="#ef4444">[indisponible]</text>
+      <!-- 7. Retour -->
+      <line x1="379" y1="268" x2="226" y2="268" stroke="currentColor" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#nSeqOpen)"/>
+      <text x="302" y="261" text-anchor="middle" font-size="10.5" fill="currentColor">7. erreur : indisponible</text>
+      <!-- 8. Retour -->
+      <line x1="210" y1="283" x2="66" y2="283" stroke="currentColor" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#nSeqOpen)"/>
+      <text x="137" y="277" text-anchor="middle" font-size="10.5" fill="currentColor">8. afficher message indispo</text>
+    </svg>`,
+    context: "Le diagramme de séquence est GARANTI au partiel ! Entraîne-toi ici à distinguer les 3 types de flèches (synchrone, asynchrone, retour), l'auto-appel et le fragment `alt`.",
+    examTip: "Regarde la pointe de la flèche 4 (`envoyerAccuseMail()`) : trait plein + **pointe ouverte** = message **asynchrone** ! Le `Service Prêt` continue immédiatement pour répondre au `Portail Web` sans attendre que le mail soit parti.",
+    questions: [
+      {
+        q: "1. Décrivez le scénario représenté étape par étape (en lisant de haut en bas).",
+        a: "Le `Lecteur` demande l'emprunt d'un livre au `Portail Web`, qui appelle `verifierDispo(livre)` sur le `Service Prêt`. Ce dernier vérifie le stock via un auto-appel (`consulterStock()`). Le cadre `alt` distingue deux cas exclusifs :\n• **`[exemplaire disponible]`** : le `Service Prêt` envoie un message asynchrone `envoyerAccuseMail()` au `Service Mail`, puis renvoie immédiatement `prêt enregistré` au `Portail Web` qui affiche la confirmation au `Lecteur`.\n• **`[indisponible]`** : le `Service Prêt` renvoie `erreur : indisponible` (sans contacter `Service Mail`), et le `Portail Web` affiche le message d'indisponibilité."
+      },
+      {
+        q: "2. Classez tous les messages numérotés (1 à 8) en : appels synchrones, messages asynchrones et retours.",
+        a: "• **Appels synchrones** (trait plein, pointe pleine) : **1** (`demanderEmprunt`), **2** (`verifierDispo`), **3** (`consulterStock`, auto-appel).\n• **Message asynchrone** (trait plein, pointe ouverte) : **4** (`envoyerAccuseMail()`).\n• **Retours / réponses** (pointillés) : **5**, **6**, **7**, **8**."
+      },
+      {
+        q: "3. Pourquoi le message 4 (`envoyerAccuseMail()`) est-il asynchrone ? Qu'est-ce que cela change concrètement ?",
+        a: "Parce que le `Service Prêt` n'a pas besoin de bloquer l'utilisateur en attendant l'envoi du courriel : grâce à cet appel **asynchrone**, il déclenche l'envoi du mail et continue aussitôt pour renvoyer `prêt enregistré` au `Portail Web` (et aucun retour du `Service Mail` n'est attendu)."
+      },
+      {
+        q: "4. Quel est le rôle de chaque lifeline et que signifient les rectangles verticaux sur les lignes ?",
+        a: "• **Lecteur** : initie la demande et lit le résultat. **Portail Web** : interface intermédiaire. **Service Prêt** : contrôle la disponibilité, orchestre l'emprunt et notifie le service mail. **Service Mail** : traite l'envoi de l'accusé en arrière-plan.\n• Les rectangles verticaux sont des **activations** : ils indiquent la période durant laquelle chaque participant prend en charge un traitement."
+      }
+    ]
   }
 ];
