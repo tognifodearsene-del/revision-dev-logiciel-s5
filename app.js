@@ -1625,6 +1625,7 @@
   // =========================================================================
   let examSession = null;
   let selectedThirdUml = "random"; // "random" | "etats" | "usecase" | "classes"
+  let examInstantFeedback = true;  // Correction immédiate activée par défaut
 
   function formatTimer(sec) {
     const s = Math.max(0, sec);
@@ -1721,6 +1722,8 @@
       paused: false,
       timerId: null,
       generated: mode === "real" ? buildRealFormatExam(selectedThirdUml) : null,
+      instantFeedback: examInstantFeedback,
+      revealedOpen: {},
       qcmChoicePerm: {},
       qcmAnswers: {},
       textAnswers: {},
@@ -1845,6 +1848,16 @@
     }
   }
 
+  function renderExamQcmFeedbackHtml(q, chosen, ptVal) {
+    const ok = chosen !== undefined && q.answer.includes(chosen);
+    return `
+      <div class="qcm-feedback ${ok ? "ok" : "ko"}" style="margin-top:0.65rem;padding:0.7rem 0.9rem;font-size:0.87rem">
+        <strong class="fb-title">${ok ? `✅ Bonne réponse ! (+${ptVal} pt)` : `❌ Mauvaise réponse (0 pt)`}</strong>
+        <div>${formatInline(q.explanation)}</div>
+      </div>
+    `;
+  }
+
   function renderExamQcmList(qcmIds, startNum, ptVal, isGraded) {
     const qcmMap = Object.fromEntries(DATA.qcm.map(q => [q.id, q]));
     const letters = ["A", "B", "C", "D"];
@@ -1853,6 +1866,7 @@
     qcmIds.forEach((qid, idx) => {
       const q = qcmMap[qid];
       const chosen = examSession.qcmAnswers[qid];
+      const showRes = isGraded || (examSession.instantFeedback && chosen !== undefined);
       if (q.code && q.code !== lastCode) {
         html += `<p style="font-weight:700;font-size:0.88rem;color:var(--accent);margin-top:0.8rem">${escHtml(q.context || "")}</p>${formatCodeBlock(q.code)}`;
         lastCode = q.code;
@@ -1862,30 +1876,55 @@
       }
       const perm = examSession.qcmChoicePerm[qid];
       html += `
-        <div class="exam-q-block">
+        <div class="exam-q-block" data-qcm-block="${qid}" data-qcm-pt="${ptVal}">
           <div><strong>${startNum + idx}.</strong> ${formatInline(q.question)}</div>
           <div class="exam-radio-row">
             ${perm.map((origIdx, dispIdx) => {
               const ch = q.choices[origIdx];
               let cls = "exam-opt";
               const checked = chosen === origIdx;
-              if (isGraded) {
+              if (showRes) {
                 if (q.answer.includes(origIdx)) cls += " graded-correct";
                 else if (checked) cls += " graded-wrong";
               }
               return `
-                <label class="${cls}">
-                  <input type="radio" name="exam-q-${qid}" value="${origIdx}" ${checked ? "checked" : ""} ${isGraded ? "disabled" : ""} data-exam-qcm="${qid}" />
+                <label class="${cls}" data-opt-orig="${origIdx}">
+                  <input type="radio" name="exam-q-${qid}" value="${origIdx}" ${checked ? "checked" : ""} ${showRes ? "disabled" : ""} data-exam-qcm="${qid}" />
                   <span><strong>${letters[dispIdx]}.</strong> ${formatInline(ch)}</span>
                 </label>
               `;
             }).join("")}
           </div>
-          ${isGraded ? `<p style="font-size:0.84rem;margin-top:0.45rem;color:var(--text-muted)">${q.answer.includes(chosen) ? `✅ +${ptVal} pt` : "❌ 0 pt"} — ${formatInline(q.explanation)}</p>` : ""}
+          <div data-qcm-fb="${qid}">${showRes ? renderExamQcmFeedbackHtml(q, chosen, ptVal) : ""}</div>
         </div>
       `;
     });
     return html;
+  }
+
+  function updateExamStickyCounter() {
+    if (!examSession) return;
+    const isReal = examSession.mode === "real";
+    const totalQcmExpected = isReal ? 50 : 20;
+    const qcmIds = isReal
+      ? [...examSession.generated.gitQcmIds, ...examSession.generated.gestQcmIds]
+      : DATA.mockExam.qcmIds;
+    const qcmMap = Object.fromEntries(DATA.qcm.map(q => [q.id, q]));
+    const answeredCount = Object.keys(examSession.qcmAnswers).length;
+    const rightQcmCount = qcmIds.filter(qid => {
+      const ch = examSession.qcmAnswers[qid];
+      return ch !== undefined && qcmMap[qid]?.answer.includes(ch);
+    }).length;
+
+    const c = document.getElementById("exam-qcm-counter");
+    if (c) {
+      if (examSession.instantFeedback || examSession.phase === "graded") {
+        const sc = computeExamScores();
+        c.innerHTML = `QCM : <strong>${answeredCount}/${totalQcmExpected}</strong> (${rightQcmCount} ✓) · Note en direct : <strong style="color:var(--accent)">${sc.total.toFixed(1)} / 20</strong>`;
+      } else {
+        c.textContent = `QCM complétés : ${answeredCount} / ${totalQcmExpected}`;
+      }
+    }
   }
 
   function renderExamStage() {
@@ -1894,6 +1933,15 @@
 
     if (!examSession) {
       stage.innerHTML = `
+        <div class="card" style="margin-bottom:1.1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem">
+          <div>
+            <strong>Mode de correction pendant l'épreuve :</strong>
+            <span style="font-size:0.88rem;color:var(--text-muted)"> vois immédiatement si chaque QCM est juste ou faux (+ bouton corrigé sous les questions ouvertes/UML).</span>
+          </div>
+          <label class="checkbox-inline" style="font-weight:700;color:var(--accent)">
+            <input type="checkbox" id="exam-intro-instant" ${examInstantFeedback ? "checked" : ""} /> ⚡ Correction immédiate
+          </label>
+        </div>
         <div class="two-col" style="margin-top:0">
           <!-- OPTION 1 : FORMAT EXACT DU VRAI PARTIEL -->
           <div class="card" style="border:2px solid var(--accent)">
@@ -1941,6 +1989,9 @@
         </div>
       `;
 
+      document.getElementById("exam-intro-instant")?.addEventListener("change", e => {
+        examInstantFeedback = e.target.checked;
+      });
       document.getElementById("sel-third-uml")?.addEventListener("change", e => {
         selectedThirdUml = e.target.value;
       });
@@ -1974,12 +2025,15 @@
 
         <div class="card exam-section">
           <h2>Partie C — 4 Questions ouvertes (4 points : 2 Git + 2 Gestion de projet)</h2>
-          ${[...g.openGitBlocks, ...g.openGestBlocks].map((b, idx) => `
+          ${[...g.openGitBlocks, ...g.openGestBlocks].map((b, idx) => {
+            const showRub = isGraded || (examSession.instantFeedback && examSession.revealedOpen[b.id]);
+            return `
             <div class="exam-q-block">
               <div style="margin-bottom:0.4rem">${themeBadge(b.domain)} <strong>Question ouverte ${idx + 1} (1 pt)</strong></div>
               <p style="font-weight:700;margin-bottom:0.45rem">${formatInline(b.prompt)}</p>
               <textarea class="open-draft" data-exam-text="${b.id}" ${isGraded ? "readonly" : ""} placeholder="Rédige ta réponse en quelques phrases…">${escHtml(examSession.textAnswers[b.id] || "")}</textarea>
-              ${isGraded ? `
+              ${!isGraded && examSession.instantFeedback ? `<div><button class="btn btn-secondary btn-sm" data-exam-reveal="${b.id}">${showRub ? "Masquer le corrigé" : "👁️ Vérifier ma réponse &amp; noter"}</button></div>` : ""}
+              ${showRub ? `
                 <div class="rubric-box">
                   <div style="font-size:0.88rem;margin-bottom:0.55rem"><strong>Corrigé modèle :</strong><br>${formatInline(b.answer)}</div>
                   <strong style="display:block;margin-bottom:0.35rem;font-size:0.84rem">Coche chaque point clé présent dans ta réponse :</strong>
@@ -1990,7 +2044,8 @@
                 </div>
               ` : ""}
             </div>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
 
         <div class="card exam-section">
@@ -2010,11 +2065,13 @@
                 </div>
                 ${slot.items.map(it => {
                   const key = `${it.id}-0`;
+                  const showRub = isGraded || (examSession.instantFeedback && examSession.revealedOpen[it.id]);
                   return `
                     <div class="exam-q-block">
                       <p style="font-weight:700;margin-bottom:0.4rem"><span class="badge badge-primary">${it.pts} pt</span> ${formatInline(it.prompt)}</p>
                       <textarea class="open-draft" data-exam-text="${it.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse…">${escHtml(examSession.textAnswers[it.id] || "")}</textarea>
-                      ${isGraded ? `
+                      ${!isGraded && examSession.instantFeedback ? `<div><button class="btn btn-secondary btn-sm" data-exam-reveal="${it.id}">${showRub ? "Masquer le corrigé" : "👁️ Vérifier ma réponse &amp; noter"}</button></div>` : ""}
+                      ${showRub ? `
                         <div class="rubric-box">
                           <div style="font-size:0.88rem;margin-bottom:0.45rem"><strong>Correction attendue :</strong><br>${formatInline(it.answer)}</div>
                           <label><input type="checkbox" data-rubric="${key}" ${examSession.rubricChecks[key] ? "checked" : ""} /> <span><strong>Ma réponse couvre les éléments essentiels (+${it.pts} pt)</strong></span></label>
@@ -2039,11 +2096,14 @@
           <h2>Partie A — Git et GitHub (6 points : 8 QCM + 2 lectures courtes)</h2>
           ${renderExamQcmList(ex.qcmIds.slice(0, 8), 1, 0.5, isGraded)}
           <h3 style="margin-top:1.25rem;color:var(--git-color)">Lectures courtes Git (2 points)</h3>
-          ${ex.gitReadings.map(r => `
+          ${ex.gitReadings.map(r => {
+            const showRub = isGraded || (examSession.instantFeedback && examSession.revealedOpen[r.id]);
+            return `
             <div class="exam-q-block">
               <p style="font-weight:700;margin-bottom:0.35rem">${escHtml(r.code)} (${r.points} pt) — ${formatInline(r.prompt)}</p>
               <textarea class="open-draft" data-exam-text="${r.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse courte en 1 ou 2 phrases…">${escHtml(examSession.textAnswers[r.id] || "")}</textarea>
-              ${isGraded ? `
+              ${!isGraded && examSession.instantFeedback ? `<div><button class="btn btn-secondary btn-sm" data-exam-reveal="${r.id}">${showRub ? "Masquer le corrigé" : "👁️ Vérifier ma réponse &amp; noter"}</button></div>` : ""}
+              ${showRub ? `
                 <div class="rubric-box">
                   <strong style="display:block;margin-bottom:0.4rem;font-size:0.86rem">Barème enseignant — coche les idées présentes dans ta réponse :</strong>
                   ${r.rubric.map((rub, rIdx) => {
@@ -2053,7 +2113,8 @@
                 </div>
               ` : ""}
             </div>
-          `).join("")}
+          `;
+          }).join("")}
         </div>
 
         <div class="card exam-section">
@@ -2071,11 +2132,14 @@
                 <img src="${sec.image}" alt="${escHtml(sec.title)}" data-zoom-src="${sec.image}" data-zoom-cap="${escHtml(sec.title)}" />
                 <div class="zoom-hint">🔍 Clique sur l'image pour agrandir</div>
               </div>
-              ${sec.items.map(it => `
+              ${sec.items.map(it => {
+                const showRub = isGraded || (examSession.instantFeedback && examSession.revealedOpen[it.id]);
+                return `
                 <div class="exam-q-block">
                   <p style="font-weight:700;margin-bottom:0.4rem"><span class="badge badge-uml">${escHtml(it.label)}</span> ${formatInline(it.prompt)}</p>
                   <textarea class="open-draft" data-exam-text="${it.id}" ${isGraded ? "readonly" : ""} placeholder="Ta réponse…">${escHtml(examSession.textAnswers[it.id] || "")}</textarea>
-                  ${isGraded ? `
+                  ${!isGraded && examSession.instantFeedback ? `<div><button class="btn btn-secondary btn-sm" data-exam-reveal="${it.id}">${showRub ? "Masquer le corrigé" : "👁️ Vérifier ma réponse &amp; noter"}</button></div>` : ""}
+                  ${showRub ? `
                     <div class="rubric-box">
                       <strong style="display:block;margin-bottom:0.4rem;font-size:0.86rem">Corrigé enseignant — coche chaque idée présente :</strong>
                       ${it.rubric.map((rub, rIdx) => {
@@ -2085,7 +2149,8 @@
                     </div>
                   ` : ""}
                 </div>
-              `).join("")}
+              `;
+              }).join("")}
             </div>
           `).join("")}
         </div>
@@ -2116,6 +2181,7 @@
             : `<span class="badge badge-primary">Mode libre sans chrono</span>`
           }
           <span style="font-size:0.88rem;font-weight:600;color:var(--text-muted)" id="exam-qcm-counter">QCM complétés : ${answeredCount} / ${totalQcmExpected}</span>
+          ${!isGraded ? `<label class="checkbox-inline" style="font-weight:600"><input type="checkbox" id="exam-instant-toggle" ${examSession.instantFeedback ? "checked" : ""} /> ⚡ Correction immédiate</label>` : ""}
         </div>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
           ${!isGraded
@@ -2135,16 +2201,53 @@
       ` : ""}
     `;
 
+    // Mise à jour initiale du compteur / score live
+    updateExamStickyCounter();
+
     // Bind events examen
+    const qcmMap = Object.fromEntries(DATA.qcm.map(q => [q.id, q]));
     stage.querySelectorAll("[data-zoom-src]").forEach(img => {
       img.addEventListener("click", () => openLightbox(img.dataset.zoomSrc, img.dataset.zoomCap));
     });
     stage.querySelectorAll("[data-exam-qcm]").forEach(inp => {
       inp.addEventListener("change", () => {
-        examSession.qcmAnswers[inp.dataset.examQcm] = parseInt(inp.value, 10);
-        const c = document.getElementById("exam-qcm-counter");
-        if (c) c.textContent = `QCM complétés : ${Object.keys(examSession.qcmAnswers).length} / ${totalQcmExpected}`;
+        const qid = inp.dataset.examQcm;
+        const chosen = parseInt(inp.value, 10);
+        examSession.qcmAnswers[qid] = chosen;
+
+        if (examSession.instantFeedback) {
+          const q = qcmMap[qid];
+          const block = stage.querySelector(`[data-qcm-block="${qid}"]`);
+          if (block && q) {
+            const ptVal = parseFloat(block.dataset.qcmPt || "0.2");
+            block.querySelectorAll("input[type='radio']").forEach(r => { r.disabled = true; });
+            block.querySelectorAll("label[data-opt-orig]").forEach(lbl => {
+              const origIdx = parseInt(lbl.dataset.optOrig, 10);
+              if (q.answer.includes(origIdx)) lbl.classList.add("graded-correct");
+              else if (origIdx === chosen) lbl.classList.add("graded-wrong");
+            });
+            const fb = block.querySelector(`[data-qcm-fb="${qid}"]`);
+            if (fb) fb.innerHTML = renderExamQcmFeedbackHtml(q, chosen, ptVal);
+          }
+        }
+        updateExamStickyCounter();
       });
+    });
+    stage.querySelectorAll("[data-exam-reveal]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.examReveal;
+        const y = window.scrollY;
+        examSession.revealedOpen[id] = !examSession.revealedOpen[id];
+        renderExamStage();
+        window.scrollTo(0, y);
+      });
+    });
+    document.getElementById("exam-instant-toggle")?.addEventListener("change", e => {
+      const y = window.scrollY;
+      examSession.instantFeedback = e.target.checked;
+      examInstantFeedback = e.target.checked;
+      renderExamStage();
+      window.scrollTo(0, y);
     });
     stage.querySelectorAll("[data-exam-text]").forEach(ta => {
       ta.addEventListener("input", () => { examSession.textAnswers[ta.dataset.examText] = ta.value; });
@@ -2163,7 +2266,8 @@
             <span>📐 UML : ${sc.uml.toFixed(1)} / ${sc.maxUml}</span>
           `;
         }
-        saveExamBestScore();
+        updateExamStickyCounter();
+        if (isGraded) saveExamBestScore();
       });
     });
 
